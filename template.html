@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Nisleg 2022: from flight to anomaly</title>
+<title>__TITLE__: from flight to anomaly</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#0a1418;--ink:#e9efe9;--mut:#8fa6a4;--acc:#e8c27a;--line:#2a4448;--ok:#6fcf97;--bad:#e2725b}
@@ -190,22 +190,27 @@ vp.addEventListener('wheel', e => { camTok++; cam.zoom = Math.max(.12, Math.min(
 $('base').src = DATA.base; $('base').width = W; $('base').height = H;
 world.style.width = W + 'px'; world.style.height = H + 'px';
 ov.setAttribute('width', W); ov.setAttribute('height', H); ov.setAttribute('viewBox', `0 0 ${W} ${H}`);
-let SENS = 0, SCALE = 0, DIFF = false;     // SENS: sensor 1 or 2; SCALE: 0 relative / 1 absolute; DIFF: showing the change map
-function vOf(i) { const st = DATA.stages[i]; return (SENS === 1 && st.var[1] && st.var[1].src) ? st.var[1] : st.var[0]; }
+let SENS = 0, DIFF = false;     // SENS: sensor 1 or 2; DIFF: showing the change map. Maps always show real nT, each step with its own range
+function vOf(i) { const st = DATA.stages[i]; return (SENS === 1 && st.var[1] && st.var[1].src_abs) ? st.var[1] : st.var[0]; }
 function dvOf(i) { const st = DATA.stages[i]; const v = (SENS === 1 && st.var[1]) ? st.var[1] : st.var[0]; return v && v.dsrc ? v : null; }
 const stageEls = DATA.stages.map((s, k) => {
-  const im = document.createElement('img'); im.className = 'stage'; im.src = s.var[0].src; im.style.width = s.w + 'px'; im.style.height = s.h + 'px';
+  const im = document.createElement('img'); im.className = 'stage'; im.src = s.var[0].src_abs; im.style.width = s.w + 'px'; im.style.height = s.h + 'px';
   $('stages').appendChild(im);
   const lb = document.createElement('div'); lb.className = 'lyrlbl'; lb.textContent = `${k + 1}  ${s.name}`; $('stages').appendChild(lb);
   return {im, lb};
 });
 const diffEl = document.createElement('img'); diffEl.className = 'stage'; diffEl.style.width = DATA.stages[0].w + 'px'; diffEl.style.height = DATA.stages[0].h + 'px'; $('stages').appendChild(diffEl);
-const filledEl = document.createElement('img'); filledEl.className = 'stage'; filledEl.src = DATA.filled.src; filledEl.style.width = DATA.filled.w + 'px'; filledEl.style.height = DATA.filled.h + 'px'; filledEl.style.left = DATA.filled.x0 + 'px'; filledEl.style.top = DATA.filled.y0 + 'px'; $('stages').appendChild(filledEl);
+const filledEl = document.createElement('img'); filledEl.className = 'stage'; filledEl.src = DATA.filled.src_abs; filledEl.style.width = DATA.filled.w + 'px'; filledEl.style.height = DATA.filled.h + 'px'; filledEl.style.left = DATA.filled.x0 + 'px'; filledEl.style.top = DATA.filled.y0 + 'px'; $('stages').appendChild(filledEl);
 const clipEl = {style: {}};   // (the clipping is done with clip-path on filledEl)
-function applyScale() { stageEls.forEach((e, i) => { const v = vOf(i); e.im.src = SCALE ? v.src_abs : v.src; }); filledEl.src = SCALE ? DATA.filled.src_abs : DATA.filled.src; }
+/* M4 products: same frame as the filled final map (x0, y0, w, h), one image per product */
+const prodEls = (DATA.m4 ? DATA.m4.products : []).map(p => {
+  const im = document.createElement('img'); im.className = 'stage'; im.src = p.src; im.style.width = DATA.filled.w + 'px'; im.style.height = DATA.filled.h + 'px';
+  im.style.left = DATA.filled.x0 + 'px'; im.style.top = DATA.filled.y0 + 'px'; $('stages').appendChild(im); return im; });
+function applyScale() { stageEls.forEach((e, i) => { e.im.src = vOf(i).src_abs; }); filledEl.src = DATA.filled.src_abs; }
 function showStage(k, op = 1) {
   filledEl.style.opacity = 0; clipEl.style.opacity = 0; diffEl.style.opacity = 0; DIFF = false;
   stageEls.forEach((e, i) => { e.im.style.opacity = (k === i) ? op : 0; });
+  prodEls.forEach(e => { e.style.opacity = 0; });
   if (k !== null && k !== undefined && k >= 0) legend(k); else $('legend').style.display = 'none';
 }
 function divCss(t) {   // RdBu_r colormap (anchors)
@@ -218,13 +223,12 @@ function legend(k) {
   const tag = s.step ? 'M2 step ' + s.step : 'M2 start';
   $('legend').style.display = 'block';
   if (DIFF && dvOf(k)) {
-    const d = dvOf(k); for (let x = 0; x < 300; x++) { c.fillStyle = divCss(x / 299); c.fillRect(x, 0, 1, 12); }
-    $('lgt').textContent = `${tag}: change in this step (nT, minus its median)`; $('lglo').textContent = '-' + f(d.dlim); $('lghi').textContent = '+' + f(d.dlim); $('lgmid').textContent = '0'; return;
+    const d = dvOf(k); for (let x = 0; x < 300; x++) { c.fillStyle = turboCss(x / 299); c.fillRect(x, 0, 1, 12); }
+    $('lgt').textContent = `${tag}: change in this step (nT)`; $('lglo').textContent = f(d.dlo); $('lghi').textContent = f(d.dhi); $('lgmid').textContent = f((d.dlo + d.dhi) / 2); return;
   }
   for (let x = 0; x < 300; x++) { c.fillStyle = turboCss(x / 299); c.fillRect(x, 0, 1, 12); }
-  $('lgt').textContent = `${tag}: ${s.name} · ${SCALE ? 'nT, absolute' : 'nT relative to the median'}`;
-  if (SCALE) { $('lglo').textContent = f(v.lo_abs); $('lghi').textContent = f(v.hi_abs); $('lgmid').textContent = f((v.lo_abs + v.hi_abs) / 2); }
-  else { $('lglo').textContent = f(v.lo); $('lghi').textContent = '+' + f(v.hi); $('lgmid').textContent = '0'; }
+  $('lgt').textContent = `${tag}: ${s.name} · nT`;
+  $('lglo').textContent = f(v.lo_abs); $('lghi').textContent = f(v.hi_abs); $('lgmid').textContent = f((v.lo_abs + v.hi_abs) / 2);
 }
 function turboCss(t) { // polynomial approximation of the turbo colormap
   const r = 34.61 + t * (1172.33 + t * (-10793.56 + t * (33300.12 + t * (-38394.49 + t * 14825.05))));
@@ -298,7 +302,7 @@ function linesBox(all) {
   (all ? DATA.flights.flatMap(f => f.lines) : fl.lines).forEach(l => { if (!l.planned) return; const p = l.planned; x0 = Math.min(x0, p[0], p[2]); x1 = Math.max(x1, p[0], p[2]); y0 = Math.min(y0, p[1], p[3]); y1 = Math.max(y1, p[1], p[3]); });
   return [x0 - 200, y0 - 200, x1 + 200, y1 + 200];
 }
-function campBox() { const b = DATA.bbox; return [b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300]; }
+function campBox() { const b = DATA.bbox, m = DATA.margin || 300; return [b[0] - m, b[1] - m, b[2] + m, b[3] + m]; }
 
 /* ---------------- animation ---------------- */
 function run(dur, fn, done) { const my = token; let p = 0, last = performance.now(); (function f(now) { if (my !== token) return; p = Math.min(1, p + Math.max(0, now - last) * SPD / dur); last = now; fn(p); if (p < 1) requestAnimationFrame(f); else if (done) done(); })(last); }
@@ -378,6 +382,7 @@ function drawCharts(i) {
 
 /* ---------------- scenes ---------------- */
 const NAMES = ['M0: survey plan', 'M0 step 1: flight track', 'M0 step 1: line numbers', 'M0 step 1: trim', 'M0 step 4: line selection', 'M0: lines flown', 'M1: quality control', 'M2: corrections', 'M2: final anomaly'];
+if (DATA.m4) NAMES.push('M4: gridding and products');
 const SC = [];   // filled after the scenes are defined
 let LAST = 9;
 function params(rows) { const el = $('par'); if (!rows || !rows.length) { el.style.display = 'none'; return; }
@@ -409,9 +414,9 @@ let builtFor = null; function buildFlightIfNeeded() { if (builtFor !== fl) { bui
 const fmtN = v => v.toLocaleString('en');
 
 function s0() {
-  panel('NISLEG 2022 · WORKFLOW', 'Processing workflow', ['Follows the data from the raw aircraft files to the final magnetic map.', 'Modules: M0 preparation, M1 quality control, M2 magnetic corrections.', 'Each step shows the settings it uses.']);
+  panel('__CAMPAIGN_UP__ · WORKFLOW', 'Processing workflow', ['Follows the data from the raw aircraft files to the final magnetic map.', 'Modules: M0 preparation, M1 quality control, M2 magnetic corrections' + (DATA.m4 ? ', M4 gridding and products.' : '.'), 'Each step shows the settings it uses.']);
   ctrl({}); vis({out: 1}); showStage(6, .55); $('legend').style.display = 'none';
-  $('box').innerHTML = `<div class="sub">Campaign</div><div class="big" style="font-size:30px">Nisleg 2022, Mongolia</div>`;
+  $('box').innerHTML = `<div class="sub">Campaign</div><div class="big" style="font-size:30px">__CAMPAIGN__</div>`;
   goCam(fitCam(campBox(), 38, -6)); finished(5200);
 }
 function fileCard() {
@@ -581,7 +586,7 @@ function stepCard(vi) {
       [['diurnal_reference_nT', C.ref], ['base_station_use', C.base_use], ['base_filter_window_s', C.base_win + ' s']],
       [['igrf_model', C.igrf]], [['bias', 'one per sensor, from E and W lines']], [['sensor_average', C.avg]],
       [['tieline_spacing_m', C.tie_sp], ['adjusts', 'one constant per line']], [['line_spacing_m', C.line_sp], ['cutoff', '4 x line spacing = ' + 4 * C.line_sp + ' m']]][k];
-    chg = v.corr != null ? `Change in this step: <b>${r1(v.corr)} nT</b> (p95)` : 'First map: nothing to compare';
+    chg = v.corr != null ? `Change in this step: median <b>${r1(v.corr)} nT</b>, from ${r1(v.dlo)} to ${r1(v.dhi)} nT (2nd to 98th percentile)` : 'First map: nothing to compare';
     if (k === 0) body = ul(['Mag1 and Mag2 are two sensors that record the same ground at the same time.', 'Use <b>Sensor 1 / Sensor 2</b> above to compare their maps.', 'Steps 3 to 5 follow the sensor you pick; step 6 combines both.']);
     if (k === 1) { body = '<canvas width="1080" height="250"></canvas>' + ul(['A base station on the ground records the field all day while the aircraft flies.', `Blue: base reading. Red dashed: fixed reference (${C.ref} nT).`, 'Base above the reference: the flight data is lowered by the gap. Below: raised.', `On the survey lines the correction goes from ${Math.min(...onl2.map(i => f.dd[i])).toFixed(1)} to ${Math.max(...onl2.map(i => f.dd[i])).toFixed(1)} nT.`]);
       after = cv => mini(cv, [{a: f.bm, col: '#5ec2d6'}], {idx: all.filter(i => f.bm[i] != null && f.bm[i] > 50000), fill: [f.bm, 'h', 'rgba(232,194,122,.35)'], hline: [C.ref, '#e2725b']}); }
@@ -617,10 +622,9 @@ function s6() {
   stg(0);
   const step = () => { if (cur >= VIEWS.length - 1) { later(2500, () => { if (auto) go(SC.indexOf(s7), true); }); return; } stg(cur + 1); later(1800, () => setDiff(true)); later(5200, step); };
   if (auto) later(3200, step);
-  $('ctrl').insertAdjacentHTML('beforeend', `<button class="btn" id="anim">Animate steps</button><button class="btn ${SCALE ? '' : 'on'}" id="sc0">Relative</button><button class="btn ${SCALE ? 'on' : ''}" id="sc1">Absolute</button><button class="btn ${SENS ? '' : 'on'}" id="se0">Sensor 1</button><button class="btn ${SENS ? 'on' : ''}" id="se1">Sensor 2</button>`);
+  $('ctrl').insertAdjacentHTML('beforeend', `<button class="btn" id="anim">Animate steps</button><button class="btn ${SENS ? '' : 'on'}" id="se0">Sensor 1</button><button class="btn ${SENS ? 'on' : ''}" id="se1">Sensor 2</button>`);
   $('anim').onclick = () => { token++; stg(0); later(3000, step); };
-  [0, 1].forEach(m => { $('sc' + m).onclick = () => { SCALE = m; applyScale(); $('sc0').classList.toggle('on', !m); $('sc1').classList.toggle('on', !!m); stg(cur); };
-    $('se' + m).onclick = () => { SENS = m; applyScale(); $('se0').classList.toggle('on', !m); $('se1').classList.toggle('on', !!m); stg(cur); }; });
+  [0, 1].forEach(m => { $('se' + m).onclick = () => { SENS = m; applyScale(); $('se0').classList.toggle('on', !m); $('se1').classList.toggle('on', !!m); stg(cur); }; });
 }
 let fillState = 0;
 const polyCss = pts => 'polygon(' + pts.map(p => `${p[0] - DATA.filled.x0}px ${p[1] - DATA.filled.y0}px`).join(',') + ')';
@@ -633,14 +637,40 @@ function setFill(st) {   // 0 points, 1 filled, 2 clipped to the survey outline,
 function s7() {
   panel('M2 · RESULT', 'Final magnetic anomaly', ['Column <b>Mag_Final</b>: what is left after all the corrections.', 'First the measured points, then the gaps between lines are filled.', 'Then the grid is clipped to the survey area of the survey file.', 'Last, only the area really covered by production lines is kept: in the north the planned production lines were not flown.']);
   params([['line_spacing_m', DATA.cfg.line_sp], ['fill', 'smoothing across the lines, ~26 m cells'], ['final area', 'outline of the flown production lines']]);
-  ctrl({extra: `<button class="btn" id="fillb">Fill the gaps</button><button class="btn" id="clipb">Clip to survey area</button><button class="btn" id="covb">Keep covered area</button><button class="btn" id="stk">Stack</button><button class="btn ${SCALE ? '' : 'on'}" id="sc0">Relative</button><button class="btn ${SCALE ? 'on' : ''}" id="sc1">Absolute</button>`});
-  [0, 1].forEach(m => $('sc' + m).onclick = () => { SCALE = m; applyScale(); $('sc0').classList.toggle('on', !m); $('sc1').classList.toggle('on', !!m); showStage(6); setFill(fillState); }); vis({poly: 1}); showStage(6); setFill(0); goCam(fitCam(campBox(), 28, -8), 1800);
-  $('box').innerHTML = `<div class="sub">How to read it</div><div>Relative: warm colors are above the median of the map, cold below. Absolute: real nT. The anomalies reflect the magnetic minerals in the rocks.</div>`;
+  ctrl({extra: `<button class="btn" id="fillb">Fill the gaps</button><button class="btn" id="clipb">Clip to survey area</button><button class="btn" id="covb">Keep covered area</button><button class="btn" id="stk">Stack</button>`});
+  vis({poly: 1}); showStage(6); setFill(0); goCam(fitCam(campBox(), 28, -8), 1800);
+  $('box').innerHTML = `<div class="sub">How to read it</div><div>Colors show the real nT values of the final anomaly: warm colors are high, cold colors low. The anomalies reflect the magnetic minerals in the rocks.</div>`;
   $('fillb').onclick = () => setFill(fillState === 1 ? 0 : 1);
   $('clipb').onclick = () => setFill(fillState === 2 ? 1 : 2);
   $('covb').onclick = () => setFill(fillState === 3 ? 2 : 3);
   $('stk').onclick = () => { stacked = !stacked; $('stk').classList.toggle('on', stacked); stack(stacked); };
-  later(4500, () => setFill(1)); later(8500, () => setFill(2)); later(12500, () => setFill(3));
+  later(4500, () => setFill(1)); later(8500, () => setFill(2)); later(12500, () => setFill(3)); finished(16500);
+}
+/* M4: gridding and derived products */
+let prodIdx = 0;
+function setProd(i) {
+  const P = DATA.m4.products[i], c = $('lgc').getContext('2d');
+  prodIdx = i; prodEls.forEach((e, k) => { e.style.opacity = k === i ? 1 : 0; });
+  DATA.m4.products.forEach((p, k) => $('pr' + k).classList.toggle('on', k === i));
+  const f = x => Math.abs(x) >= 100 ? Math.round(x).toLocaleString('en') : Math.abs(x) >= 10 ? x.toFixed(1) : Math.abs(x) >= 1 ? x.toFixed(2) : x.toFixed(3);
+  for (let x = 0; x < 300; x++) { c.fillStyle = turboCss(x / 299); c.fillRect(x, 0, 1, 12); }
+  $('legend').style.display = 'block'; $('lgt').textContent = `M4: ${P.name} · ${P.unit}`;
+  $('lglo').textContent = f(P.lo); $('lghi').textContent = f(P.hi); $('lgmid').textContent = f((P.lo + P.hi) / 2);
+  $('box').innerHTML = `<div class="sub">${P.name}</div><div>${P.what}</div><div style="margin-top:6px;color:#8fa6a4">${P.read}</div>`;
+}
+function s8() {
+  const M = DATA.m4, G = M.info;
+  panel('M4 · GRIDDING AND PRODUCTS', 'Gridded anomaly and derived maps', [
+    `The final anomaly is interpolated between the lines onto a regular grid of ${G.cell} m cells (minimum curvature).`,
+    'Standard filters then turn the grid into new maps, each one making a different feature stand out.',
+    'Use the buttons to change product. Each map uses the real values of its own range.']);
+  params([['cell_size_m', G.cell], ['method', 'minimum curvature'], ['line_spacing_m', G.spacing], ['field for RTP (IGRF)', `I ${G.inc.toFixed(1)}°, D ${G.dec.toFixed(1)}°`], ['smoothing before derivatives', `sigma ${G.smooth} m`]]);
+  ctrl({extra: M.products.map((p, i) => `<button class="btn" id="pr${i}">${p.short}</button>`).join('')});
+  vis({}); showStage(-1); goCam(fitCam(campBox(), 28, -8), 1800);
+  M.products.forEach((p, i) => { $('pr' + i).onclick = () => { auto = false; token++; setProd(i); }; });
+  setProd(0);
+  if (window.__prod != null) { setProd(window.__prod); window.__prod = null; }
+  else M.products.forEach((p, i) => { if (i > 0) later(i * 5500, () => setProd(i)); });
 }
 function stack(on) {
   const b = campBox(), gap = 170, cb = DATA.bbox;
@@ -658,9 +688,9 @@ $('spills').querySelectorAll('button').forEach(b => b.onclick = () => {
 });
 addEventListener('keydown', e => { if (e.key === 'ArrowRight') { auto = false; go(scene + 1); } if (e.key === 'ArrowLeft') { auto = false; go(scene - 1); } });
 addEventListener('resize', render);
-if (location.hash.includes('abs')) { SCALE = 1; applyScale(); }
 if (location.hash.includes('sens2')) { SENS = 1; applyScale(); }
-SC.push(s0, sPlan, s1, s2, s3, s4, sGrid, s5, s6, s7); LAST = SC.length - 1;
+SC.push(s0, sPlan, s1, s2, s3, s4, sGrid, s5, s6, s7); if (DATA.m4) SC.push(s8); LAST = SC.length - 1;
+{ const pm = location.hash.match(/p=(\d)/); if (pm && DATA.m4) window.__prod = +pm[1]; }
 go(Math.max(0, Math.min(LAST, parseInt(location.hash.slice(1)) || 0)));
 /* debug: #3,c=cx,cy,zoom,tilt,rot sets the camera */
 const dbg = location.hash.match(/c=([-\d.,]+)/); if (dbg) { const v = dbg[1].split(',').map(Number); token++; setCam({cx: v[0], cy: v[1], zoom: v[2], tilt: v[3], rot: v[4], sx: 260, sy: 0}); }

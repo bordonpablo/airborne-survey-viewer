@@ -8,3 +8,6 @@ edit_t*.py
 /viewer.html
 
 __pycache__/
+
+# Local previews (not published)
+*/preview.html
