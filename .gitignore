@@ -1,0 +1,10 @@
+# Map tiles downloaded by build_viewer.py (re-created on the first build)
+cache/
+
+# One-off editing scripts
+edit_t*.py
+
+# Old single-file build (used Esri imagery). The viewer now lives in <campaign>/index.html
+/viewer.html
+
+__pycache__/

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Airborne Survey Viewer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0a1418;--ink:#e9efe9;--mut:#8fa6a4;--acc:#e8c27a;--line:#2a4448}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 60% 30%,#10262c 0%,#0a1418 70%);color:var(--ink);
+  font-family:"DM Sans","Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:64px 20px}
+main{max-width:640px;width:100%}
+h1{font-size:30px;margin:0 0 8px}
+p{color:var(--mut);line-height:1.55;margin:0 0 28px}
+a.card{display:block;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:12px;color:var(--ink);text-decoration:none}
+a.card:hover{border-color:var(--acc)}
+a.card b{display:block;font-size:18px;color:var(--acc);margin-bottom:4px}
+a.card span{color:var(--mut);font-size:14px}
+footer{margin-top:36px;font-size:13px;color:var(--mut)}
+footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Airborne Survey Viewer</h1>
+  <p>Watch an airborne magnetic survey get processed, step by step. One page per campaign.</p>
+
+  <a class="card" href="nisleg_2022/">
+    <b>Mongolia 2022 (Nisleg)</b>
+    <span>Flight tracks, line selection, quality control and the magnetic corrections, up to the final anomaly.</span>
+  </a>
+
+  <footer>
+    Processing code: <a href="https://github.com/bordonpablo/airborne-survey-explorer">airborne-survey-explorer</a>
+  </footer>
+</main>
+</body>
+</html>

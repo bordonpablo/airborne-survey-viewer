@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nisleg 2022: from flight to anomaly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0a1418;--ink:#e9efe9;--mut:#8fa6a4;--acc:#e8c27a;--line:#2a4448;--ok:#6fcf97;--bad:#e2725b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"DM Sans","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#vp{position:absolute;inset:0;perspective:7000px;perspective-origin:50% 45%;cursor:grab;overflow:hidden;
+  background:radial-gradient(ellipse at 60% 40%,#10262c 0%,#0a1418 70%)}
+#vp.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d;will-change:transform}
+#stages{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d}
+#base{position:absolute;left:0;top:0;display:block;opacity:1}
+.stage{position:absolute;left:0;top:0;opacity:0;transition:opacity .9s,transform .9s;pointer-events:none}
+.lyrlbl{position:absolute;font:600 34px "DM Mono",Consolas,monospace;color:var(--acc);white-space:nowrap;opacity:0;transition:opacity .9s;transform-origin:0 0}
+#ov{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+#ov .tr{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#ov text{font-family:"DM Mono",Consolas,monospace;fill:#e9efe9}
+#panel{position:absolute;left:0;top:0;bottom:0;width:min(40vw,570px);padding:38px 34px 28px 42px;display:flex;flex-direction:column;gap:14px;
+  background:linear-gradient(90deg,rgba(10,20,24,.92) 0%,rgba(10,20,24,.78) 70%,rgba(10,20,24,0) 100%);pointer-events:none;z-index:5}
+#panel>*{pointer-events:auto}
+.kick{font:600 21px "DM Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--acc)}
+h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.01em}
+.lead{font-size:17.5px;line-height:1.42;color:#d3dfdb;margin:0;max-width:440px}
+.lead ul{margin:0;padding:0;list-style:none}.lead li{position:relative;padding-left:18px;margin:0 0 6px}.lead li::before{content:"";position:absolute;left:3px;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.pills{display:inline-flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:999px;background:rgba(10,20,24,.7);align-self:flex-start}
+.pills button{font:500 14px "DM Mono",Consolas,monospace;color:var(--mut);background:none;border:0;border-radius:999px;min-width:34px;height:30px;padding:0 10px;cursor:pointer}
+.pills button:hover{color:var(--ink)}
+.pills button.on{background:var(--acc);color:#15201f}
+.row{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.lk{background:none;border:0;color:var(--acc);font:500 15px inherit;cursor:pointer;padding:0}
+.lk:hover{text-decoration:underline}
+.sub{font:500 12.5px "DM Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+#box{font-size:15.5px;line-height:1.5;color:#c3d3cf;max-width:440px;overflow:auto;min-height:0}
+#box table{border-collapse:collapse;width:100%;font:13.5px "DM Mono",Consolas,monospace}
+#box td,#box th{padding:3px 8px 3px 0;text-align:left;white-space:nowrap;font-weight:400}
+#box th{color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#box tr.sel{color:var(--acc)}
+#box tr{cursor:pointer}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.big{font:400 40px Georgia,serif;color:var(--acc)}
+#bottom{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;gap:28px;font-size:15px;color:var(--mut);z-index:4;pointer-events:none}
+#bottom span{pointer-events:none}
+#scrubwrap{position:absolute;left:40%;bottom:54px;width:min(34vw,520px);display:none;z-index:6;align-items:center;gap:14px}
+#scrub{flex:1;accent-color:var(--acc)}
+#readout{font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:nowrap}
+#legend{position:absolute;right:34px;bottom:56px;width:300px;display:none;z-index:6}
+#legend canvas{width:100%;height:12px;display:block;border-radius:2px}
+#legend .lb{display:flex;justify-content:space-between;font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb;margin-top:4px}
+#legend .t{font:500 12.5px "DM Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
+.btn{font:500 14px "DM Mono",Consolas,monospace;color:var(--ink);background:rgba(10,20,24,.7);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn.on{background:var(--acc);color:#15201f;border-color:var(--acc)}
+#charts{position:absolute;right:22px;top:26px;width:min(36vw,580px);display:none;z-index:6;flex-direction:column;gap:6px}
+.ch{background:rgba(10,20,24,.8);border:1px solid var(--line);border-radius:6px;padding:6px 12px 5px}
+.ch .hd{display:flex;justify-content:space-between;align-items:baseline;font:500 13.5px "DM Mono",Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.ch .hd b{font-weight:500;color:var(--ink);letter-spacing:0;text-transform:none;font-size:15px}
+.ch .hd b.out{color:var(--bad)}
+.ch canvas{width:100%;aspect-ratio:1120/150;height:auto;display:block;margin-top:4px}
+.ch .lim{font:12.5px "DM Mono",Consolas,monospace;color:#6f8886;margin-top:2px}
+#speed{position:absolute;left:42px;bottom:18px;z-index:7;display:flex;align-items:center;gap:8px;font:500 11px "DM Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+#speed .pills button{min-width:40px;height:26px;font-size:12px;padding:0 8px}
+.qct{white-space:nowrap;font:500 13px "DM Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);display:flex;justify-content:space-between;align-items:baseline}
+.qct i{font-style:normal;color:var(--mut);font-size:10.5px;letter-spacing:.04em;text-transform:none}
+.pr{display:flex;justify-content:space-between;gap:14px;font:13.5px "DM Mono",Consolas,monospace;padding:2px 0}.pr span{color:var(--ok)}.pr b{font-weight:400;color:#d3dfdb;text-align:right}
+#par{display:none}
+.navcard{background:rgba(10,20,24,.82);border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin:6px 0 8px}
+.navcard pre{margin:0;font:13px/1.6 "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:pre}
+.navcard i{font-style:normal;color:#6f8886}
+.navcard .k{color:var(--ok)}
+.navcard .row2{color:var(--acc);margin-top:4px}
+.cmp{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin:6px 0;background:rgba(10,20,24,.7);transition:opacity .6s,border-color .6s}
+.cmp .r{display:flex;justify-content:space-between;font:13.5px "DM Mono",Consolas,monospace;padding:1px 0}
+.cmp .r span{color:var(--mut)}
+.cmp.keep{border-color:var(--ok)}
+.cmp.drop{border-color:var(--bad);opacity:.6}
+.cmp .bd{font:600 12px "DM Mono",Consolas,monospace;margin-top:4px;min-height:16px}
+.cmp.keep .bd{color:var(--ok)} .cmp.drop .bd{color:var(--bad)}
+#bl{position:absolute;left:42px;bottom:62px;z-index:6;display:none;max-width:700px}
+.fc{background:rgba(10,20,24,.86);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+.fc pre{margin:0;font:13px/1.55 "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:pre}
+.fc .t{font:500 12.5px "DM Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
+.fc i{font-style:normal;color:#7f9a97}.fc .g{color:var(--ok)}.fc .a{color:var(--acc)}
+.ms{background:rgba(10,20,24,.86);border:1px solid var(--line);border-radius:6px;padding:10px 14px;width:690px}
+.ms-h{font:500 13px "DM Mono",Consolas,monospace;color:var(--mut);margin-bottom:8px}.ms-h b{color:var(--acc);font-weight:600}
+.ms-r{display:flex;align-items:center;gap:8px}
+.ms-col{display:flex;flex-direction:column;gap:6px;width:176px}
+.ms-b{border:1px solid var(--line);border-left-width:4px;border-radius:4px;padding:5px 9px;background:rgba(20,36,40,.8)}
+.ms-b b{display:block;font:600 13.5px "DM Mono",Consolas,monospace}.ms-b small{display:block;font-size:12px;line-height:1.3;color:#a9bdb9}
+.ms-col .ms-b:nth-child(1){border-left-color:#e8c27a}.ms-col .ms-b:nth-child(2){border-left-color:#5ec2d6}.ms-col .ms-b:nth-child(3){border-left-color:#9bd36f}
+.ms-m{width:150px;border-left-color:#fff}
+.ms-ar{font-size:22px;color:var(--acc)}
+.ms-t{flex:1;min-width:0}.ms-t b{display:block;font:600 12.5px "DM Mono",Consolas,monospace;margin-bottom:3px;color:var(--ink)}
+.ms-t table{border-collapse:collapse;font:12px "DM Mono",Consolas,monospace;width:100%}
+.ms-t th{font-weight:500;padding:2px 5px;text-align:right;border-bottom:1px solid var(--line)}.ms-t td{padding:2px 5px;text-align:right;color:#d3dfdb}
+.ms-n{margin-top:8px;font-size:12.5px;color:#8fa6a4}
+.ms-b,.ms-ar,.ms-t,.ms-n{opacity:0;transform:translateY(6px);transition:opacity .6s,transform .6s;transition-delay:calc(var(--d,0)*.7s)}
+.ms.go .ms-b,.ms.go .ms-ar,.ms.go .ms-t,.ms.go .ms-n{opacity:1;transform:none}
+#bl .sc{background:rgba(10,20,24,.9);border:1px solid var(--line);border-radius:6px;padding:12px 16px 10px;width:min(46vw,700px)}
+.sc .h{font:500 13px "DM Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:6px}
+.sc img,.sc canvas,.sc svg{width:100%;height:auto;display:block;background:rgba(0,0,0,.18);border-radius:4px}
+.sc ul{margin:8px 0 4px;padding-left:22px}.sc li{font-size:16px;line-height:1.42;color:#d3dfdb;margin:4px 0}.sc li::marker{color:var(--acc)}.sc li.pk{color:#f06fb3}
+.sc .c{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb}
+.sc .c b{color:var(--acc);font-weight:500}
+.sc .pp{margin-top:4px;border-top:1px solid var(--line);padding-top:4px}
+.btn.sm{padding:3px 11px;font-size:13px}
+#attrib{position:absolute;right:14px;top:10px;font-size:11px;color:#5d7573;z-index:4}
+</style>
+</head>
+<body>
+<div id="vp"><div id="world"><img id="base" alt=""><div id="stages"></div><svg id="ov"></svg></div></div>
+<div id="panel">
+  <div class="kick" id="kick"></div>
+  <h1 id="title"></h1>
+  <div class="lead" id="lead"></div>
+  <div class="pills" id="pills"></div>
+  <div class="row" id="ctrl"></div>
+  <div id="box"></div>
+  <div id="par"></div>
+</div>
+<div id="charts"></div>
+<div id="bl"></div>
+<div id="scrubwrap"><input type="range" id="scrub" min="0" max="1000" value="0"><span id="readout"></span></div>
+<div id="legend"><div class="t" id="lgt"></div><canvas id="lgc" width="300" height="12"></canvas><div class="lb"><span id="lglo"></span><span id="lgmid">0</span><span id="lghi"></span></div></div>
+<div id="bottom"><span>Drag to move</span><span>Scroll to zoom</span><span>Right-drag to rotate and tilt</span><span>Arrow keys to change step</span></div>
+<div id="speed">Speed <span class="pills" id="spills"><button data-v="0.25">0.25x</button><button data-v="0.5">0.5x</button><button data-v="1" class="on">1x</button><button data-v="2">2x</button></span></div>
+<div id="attrib">Imagery: <a href="https://cloudless.eox.at" target="_blank" rel="noopener" style="color:inherit">Sentinel-2 cloudless 2016 by EOX</a> (CC BY 4.0), contains modified Copernicus Sentinel data</div>
+<script>
+/*DATA*/
+const $ = id => document.getElementById(id);
+const vp = $('vp'), world = $('world'), ov = $('ov');
+const W = DATA.w, H = DATA.h, CELL = DATA.cell, NS = 'http://www.w3.org/2000/svg';
+const PAL = ['#5ec2d6','#e8c27a','#9bd36f','#e2725b','#b48ee0','#f0a1c4','#7fb0ff','#e0e07a','#6fd1b3','#f29a55','#c0c8d0','#8fd0f0'];
+let fl = DATA.flights[0], FI = 0, scene = 0, auto = false, token = 0, stageIdx = 6, stacked = false;
+let reserveR = 0, SPD = 1;
+const cam = {cx: W / 2, cy: H / 2, zoom: .5, tilt: 0, rot: 0, sx: 0, sy: 0};
+
+/* ---------------- camera ---------------- */
+function render() {
+  const vw = vp.clientWidth, vh = vp.clientHeight;
+  world.style.transform = `translate(${vw / 2 + cam.sx}px,${vh / 2 + cam.sy}px) rotateX(${cam.tilt}deg) rotateZ(${cam.rot}deg) scale(${cam.zoom}) translate(${-cam.cx}px,${-cam.cy}px)`;
+  ov.style.setProperty('--sw', 1 / cam.zoom);
+  ov.querySelectorAll('[data-k]').forEach(e => {
+    e.setAttribute('transform', `translate(${e.dataset.x},${e.dataset.y}) rotate(${-cam.rot}) scale(${1 / cam.zoom})`);
+  });
+  const pl = ov.querySelector('#plane'); if (pl) pl.setAttribute('transform', `translate(${pl.dataset.x},${pl.dataset.y}) rotate(${pl.dataset.a}) scale(${1 / cam.zoom})`);
+}
+function fitCam(b, tilt, rot, k) {
+  const vw = vp.clientWidth, vh = vp.clientHeight, pw = Math.min(vw * .40, 570);
+  const bw = b[2] - b[0], bh = b[3] - b[1], availW = vw - pw - reserveR - 40, availH = vh * .78;
+  const c = Math.cos((rot || 0) * Math.PI / 180), s = Math.abs(Math.sin((rot || 0) * Math.PI / 180));
+  const ew = bw * Math.abs(c) + bh * s, eh = (bw * s + bh * Math.abs(c)) * Math.cos((tilt || 0) * Math.PI / 180) * 1.15 + 1;
+  return {cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, zoom: Math.min(availW / ew, availH / eh) * (k || 1), tilt: tilt || 0, rot: rot || 0, sx: (pw - reserveR) / 2, sy: 0};
+}
+let camTok = 0;
+function goCam(t, dur = 1600) {
+  const my = ++camTok, a = {...cam}, t0 = performance.now();
+  const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  (function f(now) {
+    if (my !== camTok) return;
+    const p = Math.min(1, (now - t0) * SPD / dur), e = ease(p);
+    for (const k of ['cx', 'cy', 'tilt', 'sx', 'sy']) cam[k] = a[k] + (t[k] - a[k]) * e;
+    cam.zoom = a.zoom * Math.pow(t.zoom / a.zoom, e);
+    let dr = t.rot - a.rot; cam.rot = a.rot + dr * e;
+    render(); if (p < 1) requestAnimationFrame(f);
+  })(t0);
+}
+function setCam(t) { camTok++; Object.assign(cam, t); render(); }
+/* interaction */
+let dragging = null;
+vp.addEventListener('mousedown', e => { camTok++; dragging = {x: e.clientX, y: e.clientY, btn: e.button}; vp.classList.add('drag'); e.preventDefault(); });
+addEventListener('mouseup', () => { dragging = null; vp.classList.remove('drag'); });
+vp.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; dragging.x = e.clientX; dragging.y = e.clientY;
+  if (dragging.btn === 2) { cam.rot += dx * .3; cam.tilt = Math.max(0, Math.min(72, cam.tilt - dy * .2)); }
+  else {
+    const r = cam.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), k = 1 / cam.zoom, ty = Math.cos(cam.tilt * Math.PI / 180) || .3;
+    cam.cx -= (dx * c + dy / ty * s) * k; cam.cy -= (-dx * s + dy / ty * c) * k;
+  }
+  render();
+});
+vp.addEventListener('wheel', e => { camTok++; cam.zoom = Math.max(.12, Math.min(8, cam.zoom * Math.exp(-e.deltaY * .0012))); render(); e.preventDefault(); }, {passive: false});
+
+/* ---------------- fixed layers ---------------- */
+$('base').src = DATA.base; $('base').width = W; $('base').height = H;
+world.style.width = W + 'px'; world.style.height = H + 'px';
+ov.setAttribute('width', W); ov.setAttribute('height', H); ov.setAttribute('viewBox', `0 0 ${W} ${H}`);
+let SENS = 0, SCALE = 0, DIFF = false;     // SENS: sensor 1 or 2; SCALE: 0 relative / 1 absolute; DIFF: showing the change map
+function vOf(i) { const st = DATA.stages[i]; return (SENS === 1 && st.var[1] && st.var[1].src) ? st.var[1] : st.var[0]; }
+function dvOf(i) { const st = DATA.stages[i]; const v = (SENS === 1 && st.var[1]) ? st.var[1] : st.var[0]; return v && v.dsrc ? v : null; }
+const stageEls = DATA.stages.map((s, k) => {
+  const im = document.createElement('img'); im.className = 'stage'; im.src = s.var[0].src; im.style.width = s.w + 'px'; im.style.height = s.h + 'px';
+  $('stages').appendChild(im);
+  const lb = document.createElement('div'); lb.className = 'lyrlbl'; lb.textContent = `${k + 1}  ${s.name}`; $('stages').appendChild(lb);
+  return {im, lb};
+});
+const diffEl = document.createElement('img'); diffEl.className = 'stage'; diffEl.style.width = DATA.stages[0].w + 'px'; diffEl.style.height = DATA.stages[0].h + 'px'; $('stages').appendChild(diffEl);
+const filledEl = document.createElement('img'); filledEl.className = 'stage'; filledEl.src = DATA.filled.src; filledEl.style.width = DATA.filled.w + 'px'; filledEl.style.height = DATA.filled.h + 'px'; filledEl.style.left = DATA.filled.x0 + 'px'; filledEl.style.top = DATA.filled.y0 + 'px'; $('stages').appendChild(filledEl);
+const clipEl = {style: {}};   // (the clipping is done with clip-path on filledEl)
+function applyScale() { stageEls.forEach((e, i) => { const v = vOf(i); e.im.src = SCALE ? v.src_abs : v.src; }); filledEl.src = SCALE ? DATA.filled.src_abs : DATA.filled.src; }
+function showStage(k, op = 1) {
+  filledEl.style.opacity = 0; clipEl.style.opacity = 0; diffEl.style.opacity = 0; DIFF = false;
+  stageEls.forEach((e, i) => { e.im.style.opacity = (k === i) ? op : 0; });
+  if (k !== null && k !== undefined && k >= 0) legend(k); else $('legend').style.display = 'none';
+}
+function divCss(t) {   // RdBu_r colormap (anchors)
+  const A = [[5, 48, 97], [33, 102, 172], [67, 147, 195], [146, 197, 222], [209, 229, 240], [247, 247, 247], [253, 219, 199], [244, 165, 130], [214, 96, 77], [178, 24, 43], [103, 0, 31]];
+  const x = Math.max(0, Math.min(.9999, t)) * 10, i = Math.floor(x), f = x - i, a = A[i], b = A[i + 1];
+  return `rgb(${a.map((v, n) => Math.round(v + (b[n] - v) * f)).join(',')})`;
+}
+function legend(k) {
+  const s = DATA.stages[k], v = vOf(k), c = $('lgc').getContext('2d'), f = x => Math.abs(x) < 10 ? x.toFixed(1) : Math.round(x).toLocaleString('en');
+  const tag = s.step ? 'M2 step ' + s.step : 'M2 start';
+  $('legend').style.display = 'block';
+  if (DIFF && dvOf(k)) {
+    const d = dvOf(k); for (let x = 0; x < 300; x++) { c.fillStyle = divCss(x / 299); c.fillRect(x, 0, 1, 12); }
+    $('lgt').textContent = `${tag}: change in this step (nT, minus its median)`; $('lglo').textContent = '-' + f(d.dlim); $('lghi').textContent = '+' + f(d.dlim); $('lgmid').textContent = '0'; return;
+  }
+  for (let x = 0; x < 300; x++) { c.fillStyle = turboCss(x / 299); c.fillRect(x, 0, 1, 12); }
+  $('lgt').textContent = `${tag}: ${s.name} · ${SCALE ? 'nT, absolute' : 'nT relative to the median'}`;
+  if (SCALE) { $('lglo').textContent = f(v.lo_abs); $('lghi').textContent = f(v.hi_abs); $('lgmid').textContent = f((v.lo_abs + v.hi_abs) / 2); }
+  else { $('lglo').textContent = f(v.lo); $('lghi').textContent = '+' + f(v.hi); $('lgmid').textContent = '0'; }
+}
+function turboCss(t) { // polynomial approximation of the turbo colormap
+  const r = 34.61 + t * (1172.33 + t * (-10793.56 + t * (33300.12 + t * (-38394.49 + t * 14825.05))));
+  const g = 23.31 + t * (557.33 + t * (1225.33 + t * (-3574.96 + t * (1073.77 + t * 707.56))));
+  const b = 27.2 + t * (3211.1 + t * (-15327.97 + t * (27814 + t * (-22569.18 + t * 6838.66))));
+  const q = v => Math.max(0, Math.min(255, v | 0)); return `rgb(${q(r)},${q(g)},${q(b)})`;
+}
+
+/* ---------------- flight layer (SVG) ---------------- */
+const mk = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (p || ov).appendChild(e); return e; };
+let FL = null;
+function dOf(f, i0, i1) { let d = `M${f.x[i0]},${f.y[i0]}`; for (let i = i0 + 1; i <= i1; i++) d += `L${f.x[i]},${f.y[i]}`; return d; }
+function buildFlight() {
+  ov.innerHTML = ''; const f = fl; FL = {segs: [], planned: [], lbls: []};
+  const lineIds = f.lines.map(l => l.id), col = id => PAL[Math.max(0, lineIds.indexOf(id)) % PAL.length];
+  FL.col = col;
+  // planned lines (A to B axis)
+  FL.gPlan = mk('g', {});
+  f.lines.forEach(l => { if (!l.planned) return; const p = l.planned;
+    const e = mk('line', {x1: p[0], y1: p[1], x2: p[2], y2: p[3], class: 'tr', stroke: '#cfe8e4', 'stroke-opacity': .5, style: 'stroke-width:calc(var(--sw)*1.2px);stroke-dasharray:calc(var(--sw)*6px) calc(var(--sw)*5px)'}, FL.gPlan);
+    FL.planned.push({l, e});
+    const a = mk('g', {class: 'cap', 'data-k': 1, 'data-x': p[0], 'data-y': p[1]}, FL.gPlan); mk('line', {x1: 0, y1: -9, x2: 0, y2: 9, stroke: '#e8c27a', 'stroke-width': 2}, a);
+    const b = mk('g', {class: 'cap', 'data-k': 1, 'data-x': p[2], 'data-y': p[3]}, FL.gPlan); mk('line', {x1: 0, y1: -9, x2: 0, y2: 9, stroke: '#e8c27a', 'stroke-width': 2}, b);
+  });
+  // full trace (for the aircraft animation)
+  FL.full = mk('path', {d: dOf(f, 0, f.n - 1), class: 'tr', stroke: '#e9efe9', style: 'stroke-width:calc(var(--sw)*1.6px)', 'stroke-opacity': .9});
+  const cum = new Float32Array(f.n); for (let i = 1; i < f.n; i++) cum[i] = cum[i - 1] + Math.hypot(f.x[i] - f.x[i - 1], f.y[i] - f.y[i - 1]);
+  FL.cum = cum; FL.len = cum[f.n - 1];
+  // segments by (line, valid)
+  FL.gSeg = mk('g', {});
+  let s0 = 0; for (let i = 1; i <= f.n; i++) if (i === f.n || f.lid[i] !== f.lid[s0] || f.ok[i] !== f.ok[s0]) {
+    const e = mk('path', {d: dOf(f, s0, Math.min(f.n - 1, i)), class: 'tr', style: 'stroke-width:calc(var(--sw)*2.4px)'}, FL.gSeg);
+    FL.segs.push({e, lid: f.lid[s0], ok: f.ok[s0]}); s0 = i; }
+  // line labels
+  FL.gLbl = mk('g', {});
+  f.lines.forEach(l => { if (!l.planned) return; const g = mk('g', {class: 'lbl', 'data-k': 1, 'data-x': l.planned[0] - 8, 'data-y': l.planned[1]}, FL.gLbl);
+    mk('text', {x: 0, y: 4, 'text-anchor': 'end', 'font-size': 13, fill: col(l.id)}, g).textContent = l.id; });
+  // aircraft
+  FL.plane = mk('g', {id: 'plane', 'data-x': f.x[0], 'data-y': f.y[0], 'data-a': 0});
+  mk('circle', {r: 11, fill: '#e8c27a', 'fill-opacity': .22}, FL.plane); mk('path', {d: 'M0,-9 L5,7 L0,4 L-5,7 Z', fill: '#e8c27a', stroke: '#0a1418', 'stroke-width': 1}, FL.plane);
+  // both flights, valid on-line segments only (selection scene)
+  FL.gSel = mk('g', {}); FL.sel = [];
+  DATA.flights.forEach((ff, fi) => { let a = 0; for (let i = 1; i <= ff.n; i++) if (i === ff.n || ff.lid[i] !== ff.lid[a] || ff.ok[i] !== ff.ok[a]) {
+    if (ff.lid[a] && ff.ok[a]) { const e = mk('path', {d: dOf(ff, a, Math.min(ff.n - 1, i)), class: 'tr', style: 'stroke-width:calc(var(--sw)*2.6px);opacity:0'}, FL.gSel); FL.sel.push({e, fi, lid: ff.lid[a]}); } a = i; } });
+  FL.gSV = mk('g', {}); FL.svA = mk('g', {}, FL.gSV); FL.svB = mk('g', {}, FL.gSV); FL.svEl = [];
+  DATA.survey.forEach(l => { const a = mk('line', {x1: l.p[0], y1: l.p[1], x2: l.p[2], y2: l.p[3], class: 'tr', stroke: '#dfeceb', 'stroke-opacity': .6, style: 'stroke-width:calc(var(--sw)*1.1px);stroke-dasharray:calc(var(--sw)*6px) calc(var(--sw)*5px);opacity:0'}, FL.svA);
+    const b = l.flown ? mk('line', {x1: l.p[0], y1: l.p[1], x2: l.p[2], y2: l.p[3], class: 'tr', stroke: '#5ec2d6', style: 'stroke-width:calc(var(--sw)*2px);opacity:0'}, FL.svB) : null; FL.svEl.push({a, b}); });
+  FL.gArt = mk('g', {}); const art = DATA.survey.filter(l => (!l.flown || l.partial) && String(l.id)[0] === '3'); FL.artPartial = art.filter(l => l.partial).map(l => l.id); FL.artN = art.length;
+  art.forEach(l => mk('line', {x1: l.p[0], y1: l.p[1], x2: l.p[2], y2: l.p[3], class: 'tr', stroke: '#f06fb3', style: 'stroke-width:calc(var(--sw)*2.6px);stroke-dasharray:calc(var(--sw)*8px) calc(var(--sw)*5px)'}, FL.gArt));
+  if (art.length) { const l = art[0], g = mk('g', {class: 'lbl', 'data-k': 1, 'data-x': (l.p[0] + l.p[2]) / 2, 'data-y': Math.min(l.p[1], l.p[3]) - 14}, FL.gArt);
+    mk('text', {x: 0, y: 0, 'text-anchor': 'middle', 'font-size': 16, style: 'fill:#f06fb3;font-weight:700;stroke:#0a1418;stroke-width:4px;paint-order:stroke'}, g).textContent = 'artificial tie lines (specialist)'; }
+  FL.gCov = mk('g', {}); mk('polygon', {points: DATA.cov.map(p => p.join(',')).join(' '), fill: 'none', stroke: '#5ec2d6', 'stroke-linejoin': 'round', style: 'stroke-width:calc(var(--sw)*2.2px);stroke-dasharray:calc(var(--sw)*9px) calc(var(--sw)*6px)'}, FL.gCov);
+  FL.gPoly = mk('g', {}); mk('polygon', {points: DATA.poly.map(p => p.join(',')).join(' '), fill: 'none', stroke: '#e8c27a', 'stroke-linejoin': 'round', style: 'stroke-width:calc(var(--sw)*2px);stroke-dasharray:calc(var(--sw)*9px) calc(var(--sw)*6px)'}, FL.gPoly);
+  // outline of all selected lines (map scenes)
+  FL.gOut = mk('g', {});
+  DATA.flights.forEach(ff => ff.lines.forEach(l => { if (l.planned && l.selected) mk('line', {x1: l.planned[0], y1: l.planned[1], x2: l.planned[2], y2: l.planned[3], class: 'tr', stroke: '#fff', 'stroke-opacity': .55, style: 'stroke-width:calc(var(--sw)*1px)'}, FL.gOut); }));
+  vis({});
+  render();
+}
+function vis(o) { // what is visible
+  FL.gPlan.style.display = o.plan ? '' : 'none'; FL.full.style.display = o.full ? '' : 'none'; FL.gSeg.style.display = o.segs ? '' : 'none';
+  FL.gLbl.style.display = o.lbl ? '' : 'none'; FL.gSel.style.display = o.sel ? '' : 'none'; FL.gPoly.style.display = o.poly ? '' : 'none'; FL.plane.style.display = o.plane ? '' : 'none'; FL.gOut.style.display = o.out ? '' : 'none'; FL.gSV.style.display = o.sv ? '' : 'none'; FL.gArt.style.display = 'none'; FL.gCov.style.display = 'none';
+}
+function flightBox() {
+  const f = fl; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < f.n; i++) { x0 = Math.min(x0, f.x[i]); x1 = Math.max(x1, f.x[i]); y0 = Math.min(y0, f.y[i]); y1 = Math.max(y1, f.y[i]); }
+  return [x0 - 120, y0 - 120, x1 + 120, y1 + 120];
+}
+function linesBox(all) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  (all ? DATA.flights.flatMap(f => f.lines) : fl.lines).forEach(l => { if (!l.planned) return; const p = l.planned; x0 = Math.min(x0, p[0], p[2]); x1 = Math.max(x1, p[0], p[2]); y0 = Math.min(y0, p[1], p[3]); y1 = Math.max(y1, p[1], p[3]); });
+  return [x0 - 200, y0 - 200, x1 + 200, y1 + 200];
+}
+function campBox() { const b = DATA.bbox; return [b[0] - 300, b[1] - 300, b[2] + 300, b[3] + 300]; }
+
+/* ---------------- animation ---------------- */
+function run(dur, fn, done) { const my = token; let p = 0, last = performance.now(); (function f(now) { if (my !== token) return; p = Math.min(1, p + Math.max(0, now - last) * SPD / dur); last = now; fn(p); if (p < 1) requestAnimationFrame(f); else if (done) done(); })(last); }
+function later(ms, fn) { const my = token; setTimeout(() => { if (my === token) fn(); }, ms / SPD); }
+function finished(ms = 1500) { if (auto) later(ms, () => go(scene + 1, true)); }
+function setProgress(p) {
+  const f = fl, target = p * FL.len; let lo = 0, hi = f.n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (FL.cum[m] < target) lo = m + 1; else hi = m; }
+  const i = lo; FL.full.style.strokeDasharray = `${target} ${FL.len * 2}`;
+  const j = Math.max(0, i - 6), a = Math.atan2(f.y[Math.min(f.n - 1, i + 3)] - f.y[j], f.x[Math.min(f.n - 1, i + 3)] - f.x[j]) * 180 / Math.PI + 90;
+  FL.plane.dataset.x = f.x[i]; FL.plane.dataset.y = f.y[i]; FL.plane.dataset.a = a; render();
+  const lid = f.lid[i], ok = f.ok[i];
+  $('readout').textContent = `GPS ${f.z[i]} m · ${lid ? 'line ' + lid + (ok ? '' : ' (outside the segment)') : 'transit or turn'}`;
+  $('scrub').value = Math.round(p * 1000); if (CH.length && $('charts').style.display !== 'none') drawCharts(i);
+}
+$('scrub').addEventListener('input', e => { token++; auto = false; setProgress(e.target.value / 1000); });
+
+/* ---------------- live flight charts ---------------- */
+let navLid = -1;
+function navCard() {
+  const T = DATA.navtxt.head, g = k => (T.find(t => t.startsWith(k + ',')) || ',').split(',')[1], ft = v => (v * 0.3048).toFixed(0);
+  const row = (k, v, note) => `<span class="k">${k.padEnd(15)}</span>${String(v).padStart(4)}  <i>${note}</i>\n`;
+  return `<div class="sub">TestSurveyNav.csv (the survey file)</div><div class="navcard"><pre>${row('UTMZone', g('UTMZone'), 'zone 48 north')}${row('RadarHeight', g('RadarHeight'), 'ft = ' + ft(g('RadarHeight')) + ' m')}${row('RadarMin', g('RadarMin'), 'ft = ' + ft(g('RadarMin')) + ' m')}${row('RadarMax', g('RadarMax'), 'ft = ' + ft(g('RadarMax')) + ' m')}${row('CrossTrack', g('CrossTrack'), 'm off the line')}${row('GroundSpeedMin', g('GroundSpeedMin'), 'km/h *')}${row('GroundSpeedMax', g('GroundSpeedMax'), 'km/h *')}<span class="row2" id="navrow"></span></pre></div><div style="font-size:12px;color:#8fa6a4">Green bands are these limits. Amber row: the planned line being flown. * The file calls the speed limits placeholders; the QC applies them anyway.</div>`;
+}
+const CHARTS = [
+  {key: 'ralt', title: 'Radar height', unit: 'm', lo: 0, hi: 200, band: () => [DATA.thr.radar_min_m, DATA.thr.radar_max_m], fmt: v => v.toFixed(0)},
+  {key: 'xt', title: 'Cross-track', unit: 'm', lo: -100, hi: 100, band: () => [-DATA.thr.cross_track_m, DATA.thr.cross_track_m], fmt: v => (v > 0 ? '+' : '') + v.toFixed(0)},
+  {key: 'spd', title: 'Ground speed', unit: 'km/h', lo: 60, hi: 200, band: () => [DATA.thr.speed_min_kmh, DATA.thr.speed_max_kmh], fmt: v => v.toFixed(0)},
+  {key: 'z', title: 'GPS altitude above sea level', unit: 'm', lo: null, hi: null, band: null, fmt: v => v.toFixed(0)},
+  {key: 'm1', key2: 'm2', online: true, title: 'Magnetic field', unit: 'nT', lo: null, hi: null, band: null, fmt: v => v.toFixed(0), note: 'sensor 1 blue, 2 orange. No limit in the file'},
+  {key: 'n1', key2: 'n2', online: true, soft: true, title: 'Sensor noise', unit: 'nT', lo: 0, hi: 0.6, band: () => [0, 0.15], fmt: v => v.toFixed(2), note: 'sensor 1 blue, 2 orange. Usual: up to 0.15 nT'},
+];
+const SCOL = ['#9fe3ee', '#f2b66d'], SDIM = ['rgba(160,185,182,.38)', 'rgba(205,170,120,.40)'];
+let CH = [];
+function buildCharts() {
+  const f = fl, box = $('charts'); box.innerHTML = '<div class="qct"><span>QC &middot; Quality control</span><i>limits from the survey file</i></div>'; CH = []; navLid = -1;
+  CHARTS.forEach(c => {
+    const el = document.createElement('div'); el.className = 'ch';
+    const band = c.band ? c.band() : null, onlyOn = !!(c.band || c.online);
+    el.innerHTML = `<div class="hd"><span>${c.title}</span><b>-</b></div><canvas width="1120" height="150"></canvas><div class="lim">${c.note ? c.note : (band ? `allowed: ${band[0].toFixed(0)} to ${band[1].toFixed(0)} ${c.unit}` : 'no limit in the survey file')}</div>`;
+    box.appendChild(el);
+    const ser = [f[c.key]].concat(c.key2 ? [f[c.key2]] : []); let lo = c.lo, hi = c.hi;
+    if (lo === null) { const v = []; ser.forEach(a => a.forEach((x, i) => { if (x != null && x > 0 && (!c.online || (f.lid[i] && f.ok[i]))) v.push(x); })); v.sort((a, b) => a - b);
+      const a = v[Math.floor(v.length * .005)], b = v[Math.floor(v.length * .995)], pad = (b - a) * .1 + 1; lo = a - pad; hi = b + pad; }
+    const cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height;
+    const X = i => i / (f.n - 1) * Wc, Y = v => Hc - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * Hc;
+    const mkc = () => { const q = document.createElement('canvas'); q.width = Wc; q.height = Hc; return q; };
+    const base = mkc(), bright = mkc(), bc = base.getContext('2d'), gc = bright.getContext('2d');
+    if (band) { bc.fillStyle = 'rgba(111,207,151,.13)'; bc.fillRect(0, Y(band[1]), Wc, Y(band[0]) - Y(band[1]));
+      bc.strokeStyle = 'rgba(111,207,151,.55)'; bc.lineWidth = 2.2; bc.setLineDash([6, 5]);
+      [band[0], band[1]].forEach(v => { bc.beginPath(); bc.moveTo(0, Y(v)); bc.lineTo(Wc, Y(v)); bc.stroke(); }); bc.setLineDash([]); }
+    ser.forEach((arr, si) => { bc.strokeStyle = SDIM[si]; bc.lineWidth = 2.2; bc.beginPath(); let pen = false;
+      for (let i = 0; i < f.n; i++) { const v = arr[i]; if (v === null || v === undefined || (onlyOn && !(f.lid[i] && f.ok[i]))) { pen = false; continue; } pen ? bc.lineTo(X(i), Y(v)) : bc.moveTo(X(i), Y(v)); pen = true; }
+      bc.stroke(); });
+    CH.push({c, el, cv, ctx, base, bright, gc, X, Y, band, ser, onlyOn, last: 0, valEl: el.querySelector('b')});
+  });
+}
+function drawCharts(i) {
+  const f = fl;
+  if (f.lid[i] !== navLid && $('navrow')) { navLid = f.lid[i]; $('navrow').textContent = navLid ? (DATA.navtxt.coords[navLid] || 'Coord,... ' + navLid) : '(transit or turn: no planned line)'; }
+  CH.forEach(h => {
+    if (i < h.last) { h.gc.clearRect(0, 0, h.bright.width, h.bright.height); h.last = 0; }
+    const g = h.gc; g.lineWidth = 3.4;
+    h.ser.forEach((arr, si) => { for (let k = Math.max(1, h.last); k <= i; k++) {
+      const a = arr[k - 1], b = arr[k]; if (a == null || b == null) continue;
+      if (h.onlyOn && !(f.lid[k] && f.ok[k])) continue;
+      const out = h.band && (b < h.band[0] || b > h.band[1]);
+      g.strokeStyle = out ? '#e2725b' : SCOL[si]; g.beginPath(); g.moveTo(h.X(k - 1), h.Y(a)); g.lineTo(h.X(k), h.Y(b)); g.stroke(); } });
+    h.last = i;
+    const c = h.ctx; c.clearRect(0, 0, h.cv.width, h.cv.height); c.drawImage(h.base, 0, 0); c.drawImage(h.bright, 0, 0);
+    c.strokeStyle = '#e8c27a'; c.lineWidth = 3; c.beginPath(); c.moveTo(h.X(i), 0); c.lineTo(h.X(i), h.cv.height); c.stroke();
+    const vs = h.ser.map(a => a[i]), onl = f.lid[i] && f.ok[i];
+    if (vs[0] == null || (h.onlyOn && !onl)) { h.valEl.textContent = h.onlyOn ? 'off line' : '-'; h.valEl.className = ''; }
+    else { const out = h.band && vs.some(v => v != null && (v < h.band[0] || v > h.band[1]));
+      h.valEl.textContent = vs.filter(v => v != null).map(v => h.c.fmt(v)).join(' / ') + ' ' + h.c.unit + (h.band ? (out ? (h.c.soft ? '  high' : '  OUTSIDE') : '  ok') : ''); h.valEl.className = out ? 'out' : ''; }
+  });
+}
+
+/* ---------------- scenes ---------------- */
+const NAMES = ['M0: survey plan', 'M0 step 1: flight track', 'M0 step 1: line numbers', 'M0 step 1: trim', 'M0 step 4: line selection', 'M0: lines flown', 'M1: quality control', 'M2: corrections', 'M2: final anomaly'];
+const SC = [];   // filled after the scenes are defined
+let LAST = 9;
+function params(rows) { const el = $('par'); if (!rows || !rows.length) { el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.innerHTML = '<div class="sub">Settings used</div><div class="navcard">' + rows.map(([k, v]) => `<div class="pr"><span>${k}</span><b>${v}</b></div>`).join('') + '</div>'; }
+function paintSegs(mode) {
+  FL.segs.forEach(s => { const e = s.e;
+    e.style.strokeDasharray = ''; e.style.opacity = 1; e.style.display = '';
+    if (mode === 'lines') { e.setAttribute('stroke', s.lid ? FL.col(s.lid) : '#9fb3b0'); e.style.opacity = s.lid ? 1 : .55; }
+    if (mode === 'trim') { e.setAttribute('stroke', s.lid ? (s.ok ? FL.col(s.lid) : '#c4cfcd') : '#9fb3b0'); e.style.opacity = s.lid ? 1 : .45; }
+  });
+}
+function panel(kick, title, lead) { $('kick').textContent = kick; $('title').textContent = title; $('lead').innerHTML = Array.isArray(lead) ? '<ul>' + lead.map(t => `<li>${t}</li>`).join('') + '</ul>' : lead; }
+function pills() { $('pills').innerHTML = NAMES.map((n, i) => `<button class="${scene === i + 1 ? 'on' : ''}" data-s="${i + 1}" title="${n}">${i + 1}</button>`).join(''); $('pills').querySelectorAll('button').forEach(b => b.onclick = () => { auto = false; go(+b.dataset.s); }); }
+function ctrl(opts) {
+  const flights = opts.flights ? `<span class="pills" id="fpills">${DATA.flights.map((f, i) => `<button class="${i === FI ? 'on' : ''}" data-f="${i}">Flight ${f.id}</button>`).join('')}</span>` : '';
+  $('ctrl').innerHTML = flights + `<button class="lk" id="play">${auto ? '■ Stop' : '▶ Play all'}</button>` + (opts.extra || '');
+  $('play').onclick = () => { auto = !auto; if (auto) go(scene >= LAST ? 1 : (scene === 0 ? 1 : scene), true); else { token++; ctrl(opts); } };
+  const fp = $('fpills'); if (fp) fp.querySelectorAll('button').forEach(b => b.onclick = () => { FI = +b.dataset.f; fl = DATA.flights[FI]; go(scene); });
+}
+function go(n, keepAuto) {
+  n = Math.max(0, Math.min(LAST, n)); if (n === LAST && scene === LAST && keepAuto) return;
+  if (!keepAuto && n !== scene) auto = auto && false;
+  token++; scene = n; reserveR = 0; $('bl').style.display = 'none'; $('bl').innerHTML = ''; $('charts').style.display = 'none'; $('scrubwrap').style.display = 'none'; $('legend').style.display = 'none'; showStage(-1);
+  stacked = false; $('base').style.opacity = 1; [...stageEls, {im: filledEl, lb: {style: {}}}, {im: clipEl, lb: {style: {}}}].forEach(e => { e.im.style.transform = ''; e.lb.style.opacity = 0; });
+  pills(); $('box').innerHTML = ''; buildFlightIfNeeded();
+  params(); SC[n]();
+}
+let builtFor = null; function buildFlightIfNeeded() { if (builtFor !== fl) { buildFlight(); builtFor = fl; } }
+const fmtN = v => v.toLocaleString('en');
+
+function s0() {
+  panel('NISLEG 2022 · WORKFLOW', 'Processing workflow', ['Follows the data from the raw aircraft files to the final magnetic map.', 'Modules: M0 preparation, M1 quality control, M2 magnetic corrections.', 'Each step shows the settings it uses.']);
+  ctrl({}); vis({out: 1}); showStage(6, .55); $('legend').style.display = 'none';
+  $('box').innerHTML = `<div class="sub">Campaign</div><div class="big" style="font-size:30px">Nisleg 2022, Mongolia</div>`;
+  goCam(fitCam(campBox(), 38, -6)); finished(5200);
+}
+function fileCard() {
+  const T = DATA.navtxt.head, S = DATA.navtxt.sample, g = k => (T.find(t => t.startsWith(k + ',')) || ',').split(',')[1], ft = v => (v * 0.3048).toFixed(0);
+  const row = (t, note) => `<span class="g">${t.padEnd(20)}</span><i>${note}</i>\n`;
+  const c0 = (S[0] || '').split(','), co = S.slice(0, 4).map(t => `<span class="a">${t}</span>\n`).join('');
+  $('bl').style.display = 'block';
+  $('bl').innerHTML = `<div class="fc"><div class="t">TestSurveyNav.csv</div><pre>${row('UTMZone,' + g('UTMZone'), '← map zone')}${row('RadarHeight,' + g('RadarHeight'), '← height in feet (' + ft(g('RadarHeight')) + ' m)')}${row('RadarMin,' + g('RadarMin'), '← lowest allowed (' + ft(g('RadarMin')) + ' m)')}${row('RadarMax,' + g('RadarMax'), '← highest allowed (' + ft(g('RadarMax')) + ' m)')}${row('CrossTrack,' + g('CrossTrack'), '← max distance to the line (m)')}${row('GroundSpeedMin,' + g('GroundSpeedMin'), '← km/h')}${row('GroundSpeedMax,' + g('GroundSpeedMax'), '← km/h')}
+${co}<i>↳ line ${c0[2]}: A = east ${c0[4]}, north ${c0[5]} · B = east ${c0[7]}, north ${c0[8]} (UTM 48N, metres)</i></pre></div>`;
+}
+function sPlan() {
+  const n = DATA.survey.length;
+  panel('M0 · SURVEY PLAN', 'Survey plan', ['The file TestSurveyNav.csv holds the plan: every line with its start A and end B, and the limits for quality control.', 'Production lines run east-west, tie lines north-south (' + n + ' lines in total).', 'The dashed amber outline is the survey area.']);
+  ctrl({}); vis({sv: 1, poly: 1}); FL.svA.style.display = ''; FL.svB.style.display = 'none'; FL.gPoly.style.display = 'none'; fileCard();
+  FL.svEl.forEach(e => e.a.style.opacity = 0); goCam(fitCam(campBox(), 36, -6), 1800);
+  run(4200, p => { const k = p * FL.svEl.length; FL.svEl.forEach((e, i) => e.a.style.opacity = i < k ? 1 : 0); if (p > .8) FL.gPoly.style.display = ''; }, () => { FL.gPoly.style.display = ''; finished(3500); });
+}
+function sGrid() {
+  const n = DATA.survey.length, fl_ = DATA.survey.filter(l => l.flown).length;
+  panel('M0 · RESULT', 'Lines flown', [`${fl_} of the ${n} planned lines are flown and selected (solid blue).`, 'Dashed grey: planned lines that are not selected.', 'Together they form the grid that M1 and M2 use.', 'The outline is the survey area from the survey file.']);
+  ctrl({}); vis({sv: 1, poly: 1}); FL.svA.style.display = ''; FL.svB.style.display = ''; FL.gPoly.style.display = '';
+  params([['selected', fl_ + ' of ' + n + ' lines'], ['source', 'line_selection.csv']]);
+  $('box').innerHTML = `<div class="sub">Flown and selected</div><div class="big">${fl_} lines</div>`;
+  FL.svEl.forEach(e => { e.a.style.opacity = 1; if (e.b) e.b.style.opacity = 0; }); goCam(fitCam(campBox(), 36, -6), 1800);
+  run(5000, p => { const k = p * FL.svEl.length; FL.svEl.forEach((e, i) => { if (e.b) e.b.style.opacity = i < k ? 1 : 0; }); }, () => finished(3000));
+}
+function mergeScheme() {
+  const f = fl; let i0 = f.lid.findIndex((v, i) => i > f.n * .4 && v && f.ok[i] && f.sk[i] != null); if (i0 < 0) i0 = Math.floor(f.n / 2);
+  const rows = [0, 1, 2].map(r => i0 + r), pick = i => `<tr><td>${f.t[i].toFixed(1)}</td><td>${f.z[i]}</td><td>${f.m1[i]}</td><td>${f.m2[i]}</td><td>${f.sk[i]}</td><td>${f.lid[i]}</td></tr>`;
+  const el = $('bl'); el.style.display = 'block';
+  el.innerHTML = `<div class="ms"><div class="ms-h">Folder <b>${f.date}</b>: the files of flight <b>${f.id}</b></div><div class="ms-r">
+    <div class="ms-col"><div class="ms-b" style="--d:0"><b>MAG${f.id}</b><small>Mag1, Mag2, Ralt, attitude, Wayp<br>~10 Hz · clock M1clk</small></div>
+      <div class="ms-b" style="--d:1"><b>GGA${f.id}</b><small>differential GPS position<br>~10 Hz · clock M3clk</small></div>
+      <div class="ms-b" style="--d:2"><b>SPC${f.id}</b><small>spectrometer K, U, Th<br>~1 Hz · clock M2clk</small></div></div>
+    <div class="ms-ar" style="--d:3">&rarr;</div>
+    <div class="ms-b ms-m" style="--d:3"><b>merge_asof</b><small>time axis: the GGA clock<br>MAG: nearest sample, within 0.2 s<br>SPC: nearest, within 1.5 s</small></div>
+    <div class="ms-ar" style="--d:4">&rarr;</div>
+    <div class="ms-t" style="--d:4"><b>flight_${f.id}_prepared.parquet</b><table><tr><th style="color:#5ec2d6">M3clk</th><th style="color:#5ec2d6">Zgps</th><th style="color:#e8c27a">Mag1</th><th style="color:#e8c27a">Mag2</th><th style="color:#9bd36f">Sk</th><th style="color:#e8c27a">line_id</th></tr>${rows.map(pick).join('')}<tr><td colspan="6" style="text-align:center;color:#7f9a97">... one row per GGA sample</td></tr></table></div></div>
+    <div class="ms-n" style="--d:5">Every row is one GGA time. The base station file (Tagesgang, UTC time) is joined later, in M2 step 3.</div></div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelector('.ms').classList.add('go')));
+}
+function s1() {
+  panel('M0 · STEP 1', 'Flight track', ['GPS track of flight ' + fl.id + ' (' + fl.date + '): ' + fmtN(fl.n * 5) + ' samples at 10 per second.', 'M0 reads the files of the day and merges them into one table.', 'The clocks of the files decide the match, never the GPS position.', 'Move the aircraft with the slider below.']);
+  ctrl({flights: 1}); vis({full: 1, plane: 1}); $('scrubwrap').style.display = 'flex'; $('box').innerHTML = ''; mergeScheme();
+  setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => run(Math.min(26000, 9000 + fl.n * 1.1), setProgress, () => finished(1500)));
+}
+function s5() {
+  panel('M1', 'Quality control', ['M1 checks how the aircraft flew against the limits in TestSurveyNav.csv: height, cross-track and speed. Red means outside.', 'The magnetic channels of both sensors (field and noise) are shown for information.', 'It does not change the data.']);
+  ctrl({flights: 1}); vis({full: 1, plane: 1, plan: 1}); $('scrubwrap').style.display = 'flex'; reserveR = Math.min(vp.clientWidth * .36, 580) + 40; buildCharts(); $('charts').style.display = 'flex';
+  params([['qc.max_outside_pct', DATA.cfg.qc + ' %'], ['rule', 'a metric passes if at most this share of points is outside']]);
+  $('box').innerHTML = navCard();
+  setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => run(Math.min(26000, 9000 + fl.n * 1.1), setProgress, () => finished(1500)));
+}
+function s2() {
+  panel('M0 · STEP 1', 'Line numbers', ['The navigation system writes the line number in the field <b>Wayp</b>.', 'M0 turns it into <b>line_id</b> and adds <b>flight_id</b> from the file name.', 'A segment is identified by (flight_id, line_id).', 'Grey: transit or turn, no line number.']);
+  params([['line_id', 'from Wayp'], ['flight_id', 'from the file name'], ['segment key', '(flight_id, line_id)']]);
+  ctrl({flights: 1}); vis({segs: 1, lbl: 1, plan: 1}); paintSegs('lines'); FL.segs.forEach(s => s.e.style.opacity = 0);
+  $('box').innerHTML = `<table><tr><th>Line</th><th>Points</th></tr>${fl.lines.map(l => `<tr data-l="${l.id}"><td><span class="sw" style="background:${FL.col(l.id)}"></span>${l.id}</td><td>${fmtN(fl.lid.filter(v => v === l.id).length * 5)}</td></tr>`).join('')}</table>`;
+  goCam(fitCam(linesBox(), 36, -6));
+  const tp = FL.segs;
+  run(7000, p => { const k = p * (tp.length); tp.forEach((s, i) => { s.e.style.opacity = i < k ? (s.lid ? 1 : .55) : 0; }); }, () => finished(2000));
+}
+function s3() {
+  panel('M0 · STEP 1', 'Trim to the planned line', ['Each point is compared with the planned line A to B.', 'Before A, after B or too far to the side: <b>line_valid = False</b>.', 'Nothing is deleted, the points are only switched off.']);
+  params([['turn_filter_m', DATA.cfg.turn + ' m'], ['along the line', 'between A and B'], ['line_id_overrides', DATA.cfg.overrides.length ? DATA.cfg.overrides.join(', ') : 'none']]);
+  ctrl({flights: 1}); vis({segs: 1, plan: 1, lbl: 0}); paintSegs('trim');
+  $('box').innerHTML = `<table><tr><th>Line</th><th>Inside</th><th>Outside</th></tr>${fl.lines.map(l => `<tr><td><span class="sw" style="background:${FL.col(l.id)}"></span>${l.id}</td><td>${l.pct_valid == null ? '-' : l.pct_valid.toFixed(0) + ' %'}</td><td>${l.pct_valid == null ? '-' : (100 - l.pct_valid).toFixed(0) + ' %'}</td></tr>`).join('')}</table>`;
+  const l0 = fl.lines.find(l => l.planned) || fl.lines[0], p = l0.planned;
+  const w = {cx: p[0], cy: p[1], zoom: 1.7, tilt: 38, rot: -6, sy: 0, sx: Math.min(vp.clientWidth * .40, 570) / 2 + 80};
+  goCam(w, 1800);
+  FL.segs.forEach(s => { if (s.lid && !s.ok) s.e.style.strokeDasharray = `calc(var(--sw)*5px) calc(var(--sw)*4px)`; });
+  later(5200, () => goCam({...w, cx: p[2], cy: p[3]}, 3600));
+  run(4200, q => { FL.segs.forEach(s => { if (s.lid && !s.ok) s.e.style.opacity = 1 - .8 * Math.min(1, Math.max(0, (q - .15) / .6)); }); });
+  later(9800, () => { goCam(fitCam(linesBox(), 36, -6), 1800); }); later(12000, () => finished(500));
+}
+function s4() {
+  const [A, B] = DATA.flights, FC = ['#e8c27a', '#5ec2d6'];
+  const infoOf = (fi, id) => DATA.flights[fi].lines.find(l => l.id === id);
+  const selIn = (fi, id) => { const l = infoOf(fi, id); return l && l.selected; };
+  const shared = A.lines.filter(l => B.lines.some(m => m.id === l.id)).map(l => l.id);
+  panel('M0 · STEP 4', 'Line selection', ['A line flown in more than one flight keeps only one pass.', 'M0 proposes the pass with most valid points.', '<b>You can change it by hand</b> in line_selection.csv.', 'QC values are only information.']);
+  params([['file', 'line_selection.csv'], ['column', 'selected (True / False)'], ['default for repeats', 'most valid points']]);
+  ctrl({extra: '<button class="btn" id="rep">Replay</button>'}); $('rep').onclick = () => go(4, true); vis({sel: 1, plan: 1, lbl: 1});
+  ov.querySelectorAll('.s4lbl').forEach(e => e.remove());
+  const box = $('box'), segs = (fi, id) => FL.sel.filter(s => s.fi === fi && (id == null || s.lid === id));
+  const paint = (s, col, dash, op) => { s.e.setAttribute('stroke', col); s.e.style.strokeDasharray = dash ? 'calc(var(--sw)*6px) calc(var(--sw)*5px)' : ''; s.e.style.opacity = op; };
+  FL.sel.forEach(s => paint(s, FC[s.fi], false, 0));
+  goCam(fitCam(linesBox(true), 36, -6));
+  const card = (fi, id) => { const l = infoOf(fi, id), F = DATA.flights[fi];
+    return `<div class="cmp" id="cmp${fi}"><div class="sub" style="color:${FC[fi]}">Flight ${F.id} · ${F.date}</div>
+      <div class="r"><span>Points inside the segment</span><b>${fmtN(l.n_valid)}</b></div>
+      <div class="r"><span>Share of the pass on the line</span><b>${l.pct_valid == null ? '-' : l.pct_valid.toFixed(0) + ' %'}</b></div>
+      <div class="r"><span>Mean height</span><b>${l.ralt == null ? 'not scanned' : l.ralt.toFixed(0) + ' m'}</b></div>
+      <div class="r"><span>QC (informative)</span><b>${l.pass_all == null ? 'not scanned' : (l.pass_all ? 'pass' : 'no pass')}</b></div><div class="bd"></div></div>`; };
+  // 1. first flight, 2. second flight
+  box.innerHTML = `<div class="sub">${A.date}</div><div class="big">Flight ${A.id}</div><div>${A.lines.length} lines flown (amber).</div>`;
+  run(2600, p => segs(0).forEach(s => s.e.style.opacity = Math.min(1, p / .7)));
+  later(3300, () => { box.innerHTML = `<div class="sub">${B.date}</div><div class="big" style="color:${FC[1]}">Flight ${B.id}</div><div>${B.lines.length} lines flown (blue). ${shared.length ? 'Line' + (shared.length > 1 ? 's ' : ' ') + '<b style="color:#e8c27a">' + shared.join(', ') + '</b> had already been flown.' : ''}</div>`;
+    run(2600, p => segs(1).forEach(s => s.e.style.opacity = Math.min(1, p / .7))); });
+  // 3. one shared line at a time: compare, then keep one
+  let T = 7000;
+  shared.forEach(id => {
+    const pl = (infoOf(0, id).planned || infoOf(1, id).planned); if (!pl) return;
+    const bx = [Math.min(pl[0], pl[2]) - 250, Math.min(pl[1], pl[3]) - 420, Math.max(pl[0], pl[2]) + 250, Math.max(pl[1], pl[3]) + 420], mid = [(pl[0] + pl[2]) / 2, (pl[1] + pl[3]) / 2];
+    later(T, () => {
+      FL.sel.forEach(s => { const on = s.lid === id; s.e.style.opacity = on ? 1 : .08; }); FL.gPlan.style.display = 'none'; FL.gLbl.style.display = 'none';
+      box.innerHTML = `<div class="sub">Line ${id} was flown twice</div><div style="margin-bottom:2px">Which pass goes into the map?</div>${card(0, id)}${card(1, id)}`;
+      goCam(fitCam(bx, 40, -6), 2200);
+    });
+    later(T + 4200, () => {
+      const kept = selIn(1, id) ? 1 : 0, drop = 1 - kept;
+      const lab = (fi, txt, col, dy) => { const g = mk('g', {class: 's4lbl', 'data-k': 1, 'data-x': mid[0], 'data-y': mid[1]}, FL.gSel);
+        const t = mk('text', {x: 0, y: dy, 'text-anchor': 'middle', 'font-size': 16, style: `fill:${col};stroke:#0a1418;stroke-width:4px;paint-order:stroke;font-weight:700`}, g); t.textContent = txt; render(); };
+      segs(drop, id).forEach(s => { paint(s, '#e2725b', true, .95); FL.gSel.appendChild(s.e); }); segs(kept, id).forEach(s => paint(s, '#6fcf97', false, 1));
+      lab(drop, `✕ flight ${DATA.flights[drop].id}: replaced`, '#e2725b', -14); lab(kept, `✓ flight ${DATA.flights[kept].id}: kept`, '#6fcf97', 24);
+      $('cmp' + drop).classList.add('drop'); $('cmp' + drop).querySelector('.bd').textContent = 'REPLACED: not used';
+      $('cmp' + kept).classList.add('keep'); $('cmp' + kept).querySelector('.bd').textContent = 'KEPT: goes into the map';
+    });
+    T += 9500;
+  });
+  // 4. everything else: used (green) or dropped (red)
+  later(T, () => {
+    ov.querySelectorAll('.s4lbl').forEach(e => e.remove()); FL.gPlan.style.display = ''; FL.gLbl.style.display = '';
+    FL.sel.forEach(s => { const ok = selIn(s.fi, s.lid); paint(s, ok ? '#6fcf97' : '#e2725b', !ok, ok ? 1 : .9); });
+    const rows = DATA.flights.flatMap((f, fi) => f.lines.map(l => ({fi, l}))).sort((a, b) => a.l.id - b.l.id || a.fi - b.fi);
+    box.innerHTML = `<table><tr><th>Line</th><th>Flight</th><th>Height</th><th>Used</th></tr>${rows.map(({fi, l}) => {
+      const rep = !l.selected && shared.includes(l.id);
+      return `<tr style="${shared.includes(l.id) ? 'color:#e8c27a' : ''}"><td>${l.id}</td><td>${DATA.flights[fi].id}</td><td>${l.ralt == null ? '-' : l.ralt.toFixed(0) + ' m'}</td><td style="color:${l.selected ? '#6fcf97' : '#e2725b'}">${l.selected ? 'yes' : (rep ? 'replaced' : 'no')}</td></tr>`; }).join('')}</table><div style="margin-top:8px;color:#8fa6a4;font-size:12px">Green: used. Red dashed: dropped. Amber rows: lines flown in both flights.</div>`;
+    goCam(fitCam(linesBox(true), 36, -6), 2000);
+    finished(4500);
+  });
+}
+function setDiff(on) {
+  const k = stageIdx, d = dvOf(k); if (on && !d) return;
+  DIFF = on; if (on) diffEl.src = d.dsrc; diffEl.style.opacity = on ? 1 : 0; stageEls[k].im.style.opacity = on ? .25 : 1; legend(k);
+  if ($('dbtn')) { $('dbtn').classList.toggle('on', on); $('dbtn').textContent = on ? 'Show the map' : 'Show the change'; }
+}
+function mini(cv, ser, o) {   // small time-series chart: ser [{a, col}], o {fill: [a, b, col], hline: [v, col], idx}
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, idx = o.idx, n = idx.length, all = [];
+  ser.forEach(q => idx.forEach(i => { if (q.a[i] != null) all.push(q.a[i]); })); if (o.hline) all.push(o.hline[0]);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .12 + .5; lo -= pad; hi += pad;
+  const X = j => 20 + j / (n - 1) * (W - 30), Y = v => H - 22 - (v - lo) / (hi - lo) * (H - 34);
+  c.clearRect(0, 0, W, H); c.font = '22px monospace'; c.fillStyle = '#8fa6a4'; c.fillText(hi.toFixed(0), 24, 20); c.fillText(lo.toFixed(0), 24, H - 4);
+  if (o.fill) { c.fillStyle = o.fill[2]; c.beginPath(); idx.forEach((i, j) => { const v = o.fill[0][i]; if (v != null) c[j ? 'lineTo' : 'moveTo'](X(j), Y(v)); });
+    for (let j = n - 1; j >= 0; j--) { const v = o.fill[1] === 'h' ? o.hline[0] : o.fill[1][idx[j]]; if (v != null) c.lineTo(X(j), Y(v)); } c.closePath(); c.fill(); }
+  if (o.hline) { c.strokeStyle = o.hline[1]; c.lineWidth = 3; c.setLineDash([14, 9]); c.beginPath(); c.moveTo(20, Y(o.hline[0])); c.lineTo(W - 10, Y(o.hline[0])); c.stroke(); c.setLineDash([]); }
+  ser.forEach(q => { c.strokeStyle = q.col; c.lineWidth = 3.2; c.beginPath(); let pen = false; idx.forEach((i, j) => { const v = q.a[i]; if (v == null) { pen = false; return; } pen ? c.lineTo(X(j), Y(v)) : c.moveTo(X(j), Y(v)); pen = true; }); c.stroke(); });
+}
+const VIEWS = []; DATA.stages.forEach((st, i) => { VIEWS.push({si: i}); if (i === 0) VIEWS.push({si: 0, lag: 1}, {si: 0, lag: 2}); });
+const ul = a => '<ul>' + a.map(t => `<li>${t}</li>`).join('') + '</ul>';
+function stepCard(vi) {
+  const V = VIEWS[vi], k = V.si, C = DATA.cfg, L = C.lag, f = fl, st = DATA.stages[k], v = vOf(k), bl = $('bl'), sn = SENS + 1;
+  const all = [...Array(f.n).keys()], onl = all.filter(i => f.lid[i] && f.ok[i] && f.md[i] != null && f.ig[i] != null);
+  const onl2 = all.filter(i => f.lid[i] && f.ok[i] && f.dd[i] != null), r1 = x => (Math.abs(x) < 10 ? x.toFixed(1) : Math.round(x));
+  let head = st.step ? 'M2 step ' + st.step : 'M2 start', P, body = '', after = null, chg;
+  if (V.lag === 1) {
+    head = 'M2 step 1 · GPS lag: measure'; P = [['pairs of lines used', L.n + ' (same line, both directions)'], ['measured lag', C.lag_s.toFixed(2) + ' s']]; chg = 'Nothing changes: this step only measures';
+    body = `<img src="${L.img}">` + ul([`Line ${L.line} flown east and west: a late sensor shifts the same anomaly in opposite directions.`, `This pair is offset by about 15 m. The campaign value is the median of ${L.n} pairs: <b>${C.lag_s.toFixed(2)} s</b>, which is ${(C.lag_s * L.vel).toFixed(1)} m at ${L.vel.toFixed(0)} m/s.`, 'The delay is the same for every reading, so one value serves the whole campaign.']);
+  } else if (V.lag === 2) {
+    head = 'M2 step 2 · GPS lag: apply or not'; P = [['lag_tolerable_s', C.lag_tol.toFixed(2) + ' s'], ['decision', 'not applied']]; chg = 'Nothing changes: lag below the limit';
+    const w = 480 * C.lag_s / C.lag_tol;
+    body = `<svg viewBox="0 0 540 74"><rect x="40" y="14" width="480" height="18" rx="3" fill="#2a3c3a"/><rect x="40" y="14" width="${w}" height="18" rx="3" fill="#e8c27a"/><text x="40" y="52" font-size="14" fill="#e8c27a">measured ${C.lag_s.toFixed(2)} s</text><text x="520" y="52" font-size="14" text-anchor="end" fill="#8fa6a4">limit ${C.lag_tol.toFixed(2)} s (about ${Math.round(C.line_sp / 4)} m)</text></svg>` +
+      ul([`The limit is a quarter of the line spacing: a shift below it does not change the maps.`, `Measured ${C.lag_s.toFixed(2)} s is below ${C.lag_tol.toFixed(2)} s, so the correction is <b>not applied</b>: coordinates and magnetic values stay as they are.`, `Applying it anyway (a shift of ${L.k} samples) would change the median point by ${L.med.toFixed(2)} nT, 95 % of the points by less than ${L.p95.toFixed(2)} nT, and a few points up to ${L.mx.toFixed(0)} nT where the anomaly is sharp.`]);
+  } else {
+    P = [
+      [['input', 'Mag1C, Mag2C']],
+      [['diurnal_reference_nT', C.ref], ['base_station_use', C.base_use], ['base_filter_window_s', C.base_win + ' s']],
+      [['igrf_model', C.igrf]], [['bias', 'one per sensor, from E and W lines']], [['sensor_average', C.avg]],
+      [['tieline_spacing_m', C.tie_sp], ['adjusts', 'one constant per line']], [['line_spacing_m', C.line_sp], ['cutoff', '4 x line spacing = ' + 4 * C.line_sp + ' m']]][k];
+    chg = v.corr != null ? `Change in this step: <b>${r1(v.corr)} nT</b> (p95)` : 'First map: nothing to compare';
+    if (k === 0) body = ul(['Mag1 and Mag2 are two sensors that record the same ground at the same time.', 'Use <b>Sensor 1 / Sensor 2</b> above to compare their maps.', 'Steps 3 to 5 follow the sensor you pick; step 6 combines both.']);
+    if (k === 1) { body = '<canvas width="1080" height="250"></canvas>' + ul(['A base station on the ground records the field all day while the aircraft flies.', `Blue: base reading. Red dashed: fixed reference (${C.ref} nT).`, 'Base above the reference: the flight data is lowered by the gap. Below: raised.', `On the survey lines the correction goes from ${Math.min(...onl2.map(i => f.dd[i])).toFixed(1)} to ${Math.max(...onl2.map(i => f.dd[i])).toFixed(1)} nT.`]);
+      after = cv => mini(cv, [{a: f.bm, col: '#5ec2d6'}], {idx: all.filter(i => f.bm[i] != null && f.bm[i] > 50000), fill: [f.bm, 'h', 'rgba(232,194,122,.35)'], hline: [C.ref, '#e2725b']}); }
+    if (k === 2) { body = '<canvas width="1080" height="250"></canvas>' + ul(['IGRF is a model of the main field of the Earth: smooth, depends on place, height and date.', 'Blue: measured field. Grey: model at the same points.', 'The shaded gap is what remains: the anomaly of the rocks.', 'The model is not a constant: it varies by tens of nT from north to south over the survey.']);
+      after = cv => mini(cv, [{a: f.ig, col: '#aab6b4'}, {a: f.md, col: '#5ec2d6'}], {idx: onl, fill: [f.md, f.ig, 'rgba(232,194,122,.35)']}); }
+    if (k === 3) { const h = C.head['s' + sn], gb = h.eb - h.wb, ga = h.ea - h.wa, lo = Math.min(h.eb, h.wb, h.ea, h.wa) - .6, hi = Math.max(h.eb, h.wb, h.ea, h.wa) + .6, X = x => 40 + (x - lo) / (hi - lo) * 480;
+      const row = (y, e, w, lab, g) => `<text x="6" y="${y + 5}" font-size="13" fill="#8fa6a4">${lab}</text><line x1="${X(e)}" y1="${y}" x2="${X(w)}" y2="${y}" stroke="#8fa6a4" stroke-width="2"/><circle cx="${X(e)}" cy="${y}" r="9" fill="#e8c27a"/><circle cx="${X(w)}" cy="${y}" r="9" fill="#5ec2d6"/><text x="${(X(e) + X(w)) / 2}" y="${y - 14}" font-size="13" text-anchor="middle" fill="#d3dfdb">E minus W = ${g > 0 ? '+' : ''}${g.toFixed(2)} nT</text>`;
+      body = `<svg viewBox="0 0 540 130">${row(40, h.eb, h.wb, 'before', gb)}${row(98, h.ea, h.wa, 'after', ga)}</svg>` + ul([`Dots: mean level of the lines flown east (amber) and west (blue), sensor ${sn}.`, 'The same ground should read the same in both directions: the difference is the heading error.', `One bias (${h.bias.toFixed(2)} nT) is subtracted on east lines and added on west lines; the gap closes from ${gb.toFixed(2)} to ${ga.toFixed(2)} nT.`]); }
+    if (k === 4) body = ul(['Mag1 and Mag2 are combined into one value per point.', `Setting <b>sensor_average</b> = ${C.avg}: the mean of both, unless one sensor has more than twice the noise of the other; then only the quieter one is used.`, 'In this run most flights end up using Mag1 alone.']);
+    if (k === 5) body = ul(['At every crossing of a production line with a tie line, both should read the same.', 'The differences give one constant per line, so that the crossings agree.', ...(FL.artN ? [`<span style="color:#f06fb3">Pink: ${FL.artN} planned tie lines are missing or incomplete (${DATA.survey.filter(l => !l.flown && String(l.id)[0] === '3').length} never flown, line ${FL.artPartial.join(', ')} only partly).</span>`, `<span style="color:#f06fb3">The specialist replaced them with artificial ties made from the flight plan; our levelling uses only the real ones.</span>`] : [])]);
+    if (k === 6) body = ul(['Levelling leaves faint stripes parallel to the lines.', 'Each line is compared with its two neighbours and the smooth part of the difference is removed.', 'Only production lines are changed; tie lines stay as they are.']);
+  }
+  bl.style.display = 'block';
+  bl.innerHTML = `<div class="sc"><div class="h">${head} · ${V.lag ? '' : st.name}</div>${body}<div class="pp">${P.map(([a, b]) => `<div class="pr"><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="c"><span>${chg}</span>${!V.lag && dvOf(k) ? `<button class="btn sm ${DIFF ? 'on' : ''}" id="dbtn">${DIFF ? 'Show the map' : 'Show the change'}</button>` : ''}</div></div>`.replace(' · </div>', '</div>');
+  if ($('dbtn')) $('dbtn').onclick = () => { auto = false; token++; setDiff(!DIFF); };
+  if (after) after(bl.querySelector('canvas'));
+}
+function s6() {
+  panel('M2', 'Magnetic corrections', ['Measured points only, after each correction. The gaps between lines are real.']);
+  ctrl({}); vis({out: 1}); goCam(fitCam(campBox(), 30, -4), 1800); params();
+  const box = $('box'); let cur = 0;
+  function stg(vi) {
+    cur = vi; const V = VIEWS[vi], k = V.si; stageIdx = k; showStage(k); const s = DATA.stages[k]; FL.gArt.style.display = (s.step === 7 && FL.artN && !V.lag) ? '' : 'none';
+    const n = V.lag || s.step;
+    $('kick').textContent = (V.lag || s.step) ? 'M2 · STEP ' + n : 'M2 · START';
+    box.innerHTML = V.lag === 1 ? `<div class="big" style="font-size:27px">GPS lag: measure</div><div style="margin-top:4px">How late the magnetometer reports.</div>`
+      : V.lag === 2 ? `<div class="big" style="font-size:27px">GPS lag: apply or not</div><div style="margin-top:4px">The shift is applied only if it is larger than the tolerance.</div>`
+      : `<div class="big" style="font-size:27px">${s.name}</div><div style="margin-top:4px">${s.what}</div>`;
+    $('pills').innerHTML = VIEWS.map((w, i) => `<button class="${i === vi ? 'on' : ''}" data-k="${i}" title="${w.lag ? 'GPS lag ' + w.lag : DATA.stages[w.si].name}">${w.lag || DATA.stages[w.si].step}</button>`).join('');
+    $('pills').querySelectorAll('button').forEach(b => b.onclick = () => { auto = false; token++; stg(+b.dataset.k); });
+    stepCard(vi);
+  }
+  stg(0);
+  const step = () => { if (cur >= VIEWS.length - 1) { later(2500, () => { if (auto) go(SC.indexOf(s7), true); }); return; } stg(cur + 1); later(1800, () => setDiff(true)); later(5200, step); };
+  if (auto) later(3200, step);
+  $('ctrl').insertAdjacentHTML('beforeend', `<button class="btn" id="anim">Animate steps</button><button class="btn ${SCALE ? '' : 'on'}" id="sc0">Relative</button><button class="btn ${SCALE ? 'on' : ''}" id="sc1">Absolute</button><button class="btn ${SENS ? '' : 'on'}" id="se0">Sensor 1</button><button class="btn ${SENS ? 'on' : ''}" id="se1">Sensor 2</button>`);
+  $('anim').onclick = () => { token++; stg(0); later(3000, step); };
+  [0, 1].forEach(m => { $('sc' + m).onclick = () => { SCALE = m; applyScale(); $('sc0').classList.toggle('on', !m); $('sc1').classList.toggle('on', !!m); stg(cur); };
+    $('se' + m).onclick = () => { SENS = m; applyScale(); $('se0').classList.toggle('on', !m); $('se1').classList.toggle('on', !!m); stg(cur); }; });
+}
+let fillState = 0;
+const polyCss = pts => 'polygon(' + pts.map(p => `${p[0] - DATA.filled.x0}px ${p[1] - DATA.filled.y0}px`).join(',') + ')';
+function setFill(st) {   // 0 points, 1 filled, 2 clipped to the survey outline, 3 only the covered area
+  fillState = st; stageEls[6].im.style.opacity = st === 0 ? 1 : 0; filledEl.style.opacity = st >= 1 ? 1 : 0;
+  filledEl.style.clipPath = st === 2 ? polyCss(DATA.poly) : st === 3 ? polyCss(DATA.cov) : 'none';
+  FL.gPoly.style.display = (st >= 1 && st < 3) ? '' : 'none'; FL.gCov.style.display = st === 3 ? '' : 'none';
+  ['fillb', 'clipb', 'covb'].forEach((id, i) => { if ($(id)) $(id).classList.toggle('on', st === i + 1); });
+}
+function s7() {
+  panel('M2 · RESULT', 'Final magnetic anomaly', ['Column <b>Mag_Final</b>: what is left after all the corrections.', 'First the measured points, then the gaps between lines are filled.', 'Then the grid is clipped to the survey area of the survey file.', 'Last, only the area really covered by production lines is kept: in the north the planned production lines were not flown.']);
+  params([['line_spacing_m', DATA.cfg.line_sp], ['fill', 'smoothing across the lines, ~26 m cells'], ['final area', 'outline of the flown production lines']]);
+  ctrl({extra: `<button class="btn" id="fillb">Fill the gaps</button><button class="btn" id="clipb">Clip to survey area</button><button class="btn" id="covb">Keep covered area</button><button class="btn" id="stk">Stack</button><button class="btn ${SCALE ? '' : 'on'}" id="sc0">Relative</button><button class="btn ${SCALE ? 'on' : ''}" id="sc1">Absolute</button>`});
+  [0, 1].forEach(m => $('sc' + m).onclick = () => { SCALE = m; applyScale(); $('sc0').classList.toggle('on', !m); $('sc1').classList.toggle('on', !!m); showStage(6); setFill(fillState); }); vis({poly: 1}); showStage(6); setFill(0); goCam(fitCam(campBox(), 28, -8), 1800);
+  $('box').innerHTML = `<div class="sub">How to read it</div><div>Relative: warm colors are above the median of the map, cold below. Absolute: real nT. The anomalies reflect the magnetic minerals in the rocks.</div>`;
+  $('fillb').onclick = () => setFill(fillState === 1 ? 0 : 1);
+  $('clipb').onclick = () => setFill(fillState === 2 ? 1 : 2);
+  $('covb').onclick = () => setFill(fillState === 3 ? 2 : 3);
+  $('stk').onclick = () => { stacked = !stacked; $('stk').classList.toggle('on', stacked); stack(stacked); };
+  later(4500, () => setFill(1)); later(8500, () => setFill(2)); later(12500, () => setFill(3));
+}
+function stack(on) {
+  const b = campBox(), gap = 170, cb = DATA.bbox;
+  if (on) {
+    showStage(-1); $('base').style.opacity = .5;
+    stageEls.forEach((e, i) => { e.im.style.opacity = .92; e.im.style.transform = `translateZ(${(i + 1) * gap}px)`;
+      e.lb.style.left = (cb[0] - 80) + 'px'; e.lb.style.top = (cb[3] + 60) + 'px'; e.lb.style.transform = `translateZ(${(i + 1) * gap}px)`; e.lb.style.opacity = 1; });
+    $('legend').style.display = 'none';
+    const f = fitCam(cb, 58, -30, 0.95); goCam({...f, sy: 70}, 2200);
+  } else { $('base').style.opacity = 1; stageEls.forEach(e => { e.im.style.transform = ''; e.lb.style.opacity = 0; }); showStage(6); setFill(0); goCam(fitCam(b, 28, -8), 1800); }
+}
+$('spills').querySelectorAll('button').forEach(b => b.onclick = () => {
+  SPD = +b.dataset.v; $('spills').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  if (SC[scene] !== s1 && SC[scene] !== s5) go(scene, true);   // the flight animation changes speed live; the other scenes restart at the new speed
+});
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') { auto = false; go(scene + 1); } if (e.key === 'ArrowLeft') { auto = false; go(scene - 1); } });
+addEventListener('resize', render);
+if (location.hash.includes('abs')) { SCALE = 1; applyScale(); }
+if (location.hash.includes('sens2')) { SENS = 1; applyScale(); }
+SC.push(s0, sPlan, s1, s2, s3, s4, sGrid, s5, s6, s7); LAST = SC.length - 1;
+go(Math.max(0, Math.min(LAST, parseInt(location.hash.slice(1)) || 0)));
+/* debug: #3,c=cx,cy,zoom,tilt,rot sets the camera */
+const dbg = location.hash.match(/c=([-\d.,]+)/); if (dbg) { const v = dbg[1].split(',').map(Number); token++; setCam({cx: v[0], cy: v[1], zoom: v[2], tilt: v[3], rot: v[4], sx: 260, sy: 0}); }
+const dbf = location.hash.match(/f=([\d.]+)/); if (dbf) { token++; const p = +dbf[1]; if (SC[scene] === s1 || SC[scene] === s5) { setProgress(p); } if (SC[scene] === s2) FL.segs.forEach((s, i) => s.e.style.opacity = i < p * FL.segs.length ? (s.lid ? 1 : .5) : 0); }
+if (location.hash.includes('stack') && $('stk')) $('stk').click();
+const dkm = location.hash.match(/k=(\d)/); if (dkm && SC[scene] === s6) { token++; $('pills').querySelectorAll('button')[+dkm[1]].click(); }
+if (location.hash.includes('diff') && SC[scene] === s6) setDiff(true);
+const dfm = location.hash.match(/fill=(\d)/); if (dfm && SC[scene] === s7) { token++; setFill(+dfm[1]); }
+</script>
+</body>
+</html>
