@@ -46,7 +46,7 @@ CAMPAIGNS = {
         run="runs/Mandalgobi_2019/test_002 - matching specialist line selection",
         nav="data/raw/Mongolia Mandalgobi/TestSurveyNav.csv",
         flights=["00383", "00400"],      # comparten la línea 10170 (la repetición se ve en la escena 5)
-        bbox=(105.15, 45.68, 105.60, 45.86), cell=0.5, ss=2, line_spacing_m=100, margin=80),
+        bbox=(105.0, 45.55, 106.45, 45.97), cell=0.5, ss=2, line_spacing_m=100, margin=80),
 }
 
 
