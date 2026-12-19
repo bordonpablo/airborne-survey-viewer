@@ -11,3 +11,6 @@ __pycache__/
 
 # Local previews (not published)
 */preview.html
+
+# Campaigns built locally but not published
+mandalgobi_2019/

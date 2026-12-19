@@ -101,6 +101,7 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 .ms.go .ms-b,.ms.go .ms-ar,.ms.go .ms-t,.ms.go .ms-n{opacity:1;transform:none}
 #bl .sc{background:rgba(10,20,24,.9);border:1px solid var(--line);border-radius:6px;padding:12px 16px 10px;width:min(46vw,700px)}
 .sc .h{font:500 13px "DM Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:6px}
+.sc .ct{font:500 13px "DM Mono",Consolas,monospace;color:#d3dfdb;margin-bottom:4px}
 .sc img,.sc canvas,.sc svg{width:100%;height:auto;display:block;background:rgba(0,0,0,.18);border-radius:4px}
 .sc ul{margin:8px 0 4px;padding-left:22px}.sc li{font-size:16px;line-height:1.42;color:#d3dfdb;margin:4px 0}.sc li::marker{color:var(--acc)}.sc li.pk{color:#f06fb3}
 .sc .c{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb}
@@ -279,7 +280,7 @@ function buildFlight() {
   FL.gArt = mk('g', {}); const art = DATA.survey.filter(l => (!l.flown || l.partial) && String(l.id)[0] === '3'); FL.artPartial = art.filter(l => l.partial).map(l => l.id); FL.artN = art.length;
   art.forEach(l => mk('line', {x1: l.p[0], y1: l.p[1], x2: l.p[2], y2: l.p[3], class: 'tr', stroke: '#f06fb3', style: 'stroke-width:calc(var(--sw)*2.6px);stroke-dasharray:calc(var(--sw)*8px) calc(var(--sw)*5px)'}, FL.gArt));
   if (art.length) { const l = art[0], g = mk('g', {class: 'lbl', 'data-k': 1, 'data-x': (l.p[0] + l.p[2]) / 2, 'data-y': Math.min(l.p[1], l.p[3]) - 14}, FL.gArt);
-    mk('text', {x: 0, y: 0, 'text-anchor': 'middle', 'font-size': 16, style: 'fill:#f06fb3;font-weight:700;stroke:#0a1418;stroke-width:4px;paint-order:stroke'}, g).textContent = 'artificial tie lines (specialist)'; }
+    mk('text', {x: 0, y: 0, 'text-anchor': 'middle', 'font-size': 16, style: 'fill:#f06fb3;font-weight:700;stroke:#0a1418;stroke-width:4px;paint-order:stroke'}, g).textContent = 'artificial tie lines'; }
   FL.gCov = mk('g', {}); mk('polygon', {points: DATA.cov.map(p => p.join(',')).join(' '), fill: 'none', stroke: '#5ec2d6', 'stroke-linejoin': 'round', style: 'stroke-width:calc(var(--sw)*2.2px);stroke-dasharray:calc(var(--sw)*9px) calc(var(--sw)*6px)'}, FL.gCov);
   FL.gPoly = mk('g', {}); mk('polygon', {points: DATA.poly.map(p => p.join(',')).join(' '), fill: 'none', stroke: '#e8c27a', 'stroke-linejoin': 'round', style: 'stroke-width:calc(var(--sw)*2px);stroke-dasharray:calc(var(--sw)*9px) calc(var(--sw)*6px)'}, FL.gPoly);
   // outline of all selected lines (map scenes)
@@ -381,7 +382,7 @@ function drawCharts(i) {
 }
 
 /* ---------------- scenes ---------------- */
-const NAMES = ['M0: survey plan', 'M0 step 1: flight track', 'M0 step 1: line numbers', 'M0 step 1: trim', 'M0 step 4: line selection', 'M0: lines flown', 'M1: quality control', 'M2: corrections', 'M2: final anomaly'];
+const NAMES = ['M0: survey plan', 'M0 step 1: flight track', 'M0 step 1: line numbers', 'M0 step 1: trim', 'M0 step 4: line selection (example)', 'M0: lines flown', 'M1: quality control', 'M2: corrections', 'M2: final anomaly'];
 if (DATA.m4) NAMES.push('M4: gridding and products');
 const SC = [];   // filled after the scenes are defined
 let LAST = 9;
@@ -497,7 +498,7 @@ function s4() {
   const infoOf = (fi, id) => DATA.flights[fi].lines.find(l => l.id === id);
   const selIn = (fi, id) => { const l = infoOf(fi, id); return l && l.selected; };
   const shared = A.lines.filter(l => B.lines.some(m => m.id === l.id)).map(l => l.id);
-  panel('M0 · STEP 4', 'Line selection', ['A line flown in more than one flight keeps only one pass.', 'M0 proposes the pass with most valid points.', '<b>You can change it by hand</b> in line_selection.csv.', 'QC values are only information.']);
+  panel('M0 · STEP 4 · EXAMPLE', `Line selection: flights ${A.id} and ${B.id}`, [`Example with two flights: ${A.id} (${A.date}) and ${B.id} (${B.date})${shared.length ? ', which both flew line' + (shared.length > 1 ? 's ' : ' ') + shared.join(', ') : ''}.`, 'A line flown in more than one flight keeps only one pass.', 'M0 proposes the pass with most valid points.', '<b>You can change it by hand</b> in line_selection.csv.', 'QC values are only information.']);
   params([['file', 'line_selection.csv'], ['column', 'selected (True / False)'], ['default for repeats', 'most valid points']]);
   ctrl({extra: '<button class="btn" id="rep">Replay</button>'}); $('rep').onclick = () => go(4, true); vis({sel: 1, plan: 1, lbl: 1});
   ov.querySelectorAll('.s4lbl').forEach(e => e.remove());
@@ -512,9 +513,9 @@ function s4() {
       <div class="r"><span>Mean height</span><b>${l.ralt == null ? 'not scanned' : l.ralt.toFixed(0) + ' m'}</b></div>
       <div class="r"><span>QC (informative)</span><b>${l.pass_all == null ? 'not scanned' : (l.pass_all ? 'pass' : 'no pass')}</b></div><div class="bd"></div></div>`; };
   // 1. first flight, 2. second flight
-  box.innerHTML = `<div class="sub">${A.date}</div><div class="big">Flight ${A.id}</div><div>${A.lines.length} lines flown (amber).</div>`;
+  box.innerHTML = `<div class="sub">Example · first flight · ${A.date}</div><div class="big">Flight ${A.id}</div><div>${A.lines.length} lines flown (amber).</div>`;
   run(2600, p => segs(0).forEach(s => s.e.style.opacity = Math.min(1, p / .7)));
-  later(3300, () => { box.innerHTML = `<div class="sub">${B.date}</div><div class="big" style="color:${FC[1]}">Flight ${B.id}</div><div>${B.lines.length} lines flown (blue). ${shared.length ? 'Line' + (shared.length > 1 ? 's ' : ' ') + '<b style="color:#e8c27a">' + shared.join(', ') + '</b> had already been flown.' : ''}</div>`;
+  later(3300, () => { box.innerHTML = `<div class="sub">Example · second flight · ${B.date}</div><div class="big" style="color:${FC[1]}">Flight ${B.id}</div><div>${B.lines.length} lines flown (blue). ${shared.length ? 'Line' + (shared.length > 1 ? 's ' : ' ') + '<b style="color:#e8c27a">' + shared.join(', ') + '</b> had already been flown.' : ''}</div>`;
     run(2600, p => segs(1).forEach(s => s.e.style.opacity = Math.min(1, p / .7))); });
   // 3. one shared line at a time: compare, then keep one
   let T = 7000;
@@ -542,28 +543,34 @@ function s4() {
     ov.querySelectorAll('.s4lbl').forEach(e => e.remove()); FL.gPlan.style.display = ''; FL.gLbl.style.display = '';
     FL.sel.forEach(s => { const ok = selIn(s.fi, s.lid); paint(s, ok ? '#6fcf97' : '#e2725b', !ok, ok ? 1 : .9); });
     const rows = DATA.flights.flatMap((f, fi) => f.lines.map(l => ({fi, l}))).sort((a, b) => a.l.id - b.l.id || a.fi - b.fi);
-    box.innerHTML = `<table><tr><th>Line</th><th>Flight</th><th>Height</th><th>Used</th></tr>${rows.map(({fi, l}) => {
+    box.innerHTML = `<div class="sub">Example result: flights ${A.id} and ${B.id}</div><table><tr><th>Line</th><th>Flight</th><th>Height</th><th>Used</th></tr>${rows.map(({fi, l}) => {
       const rep = !l.selected && shared.includes(l.id);
       return `<tr style="${shared.includes(l.id) ? 'color:#e8c27a' : ''}"><td>${l.id}</td><td>${DATA.flights[fi].id}</td><td>${l.ralt == null ? '-' : l.ralt.toFixed(0) + ' m'}</td><td style="color:${l.selected ? '#6fcf97' : '#e2725b'}">${l.selected ? 'yes' : (rep ? 'replaced' : 'no')}</td></tr>`; }).join('')}</table><div style="margin-top:8px;color:#8fa6a4;font-size:12px">Green: used. Red dashed: dropped. Amber rows: lines flown in both flights.</div>`;
     goCam(fitCam(linesBox(true), 36, -6), 2000);
     finished(4500);
   });
 }
-function setDiff(on) {
-  const k = stageIdx, d = dvOf(k); if (on && !d) return;
-  DIFF = on; if (on) diffEl.src = d.dsrc; diffEl.style.opacity = on ? 1 : 0; stageEls[k].im.style.opacity = on ? .25 : 1; legend(k);
-  if ($('dbtn')) { $('dbtn').classList.toggle('on', on); $('dbtn').textContent = on ? 'Show the map' : 'Show the change'; }
-}
-function mini(cv, ser, o) {   // small time-series chart: ser [{a, col}], o {fill: [a, b, col], hline: [v, col], idx}
-  const c = cv.getContext('2d'), W = cv.width, H = cv.height, idx = o.idx, n = idx.length, all = [];
+function mini(cv, ser, o) {   // time-series chart of the current flight. x: minutes since the start of the recording (fl.t), y: nT.
+  // ser [{a, col}]; o {idx: points to draw, fill: [a, b or 'h', col], hline: [v, col]}. A jump in idx (a turn, for example) leaves a gap.
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, idx = o.idx, t = fl.t, all = [];
+  if (!idx.length) return;
   ser.forEach(q => idx.forEach(i => { if (q.a[i] != null) all.push(q.a[i]); })); if (o.hline) all.push(o.hline[0]);
-  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .12 + .5; lo -= pad; hi += pad;
-  const X = j => 20 + j / (n - 1) * (W - 30), Y = v => H - 22 - (v - lo) / (hi - lo) * (H - 34);
-  c.clearRect(0, 0, W, H); c.font = '22px monospace'; c.fillStyle = '#8fa6a4'; c.fillText(hi.toFixed(0), 24, 20); c.fillText(lo.toFixed(0), 24, H - 4);
-  if (o.fill) { c.fillStyle = o.fill[2]; c.beginPath(); idx.forEach((i, j) => { const v = o.fill[0][i]; if (v != null) c[j ? 'lineTo' : 'moveTo'](X(j), Y(v)); });
-    for (let j = n - 1; j >= 0; j--) { const v = o.fill[1] === 'h' ? o.hline[0] : o.fill[1][idx[j]]; if (v != null) c.lineTo(X(j), Y(v)); } c.closePath(); c.fill(); }
-  if (o.hline) { c.strokeStyle = o.hline[1]; c.lineWidth = 3; c.setLineDash([14, 9]); c.beginPath(); c.moveTo(20, Y(o.hline[0])); c.lineTo(W - 10, Y(o.hline[0])); c.stroke(); c.setLineDash([]); }
-  ser.forEach(q => { c.strokeStyle = q.col; c.lineWidth = 3.2; c.beginPath(); let pen = false; idx.forEach((i, j) => { const v = q.a[i]; if (v == null) { pen = false; return; } pen ? c.lineTo(X(j), Y(v)) : c.moveTo(X(j), Y(v)); pen = true; }); c.stroke(); });
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .08 + .5; lo -= pad; hi += pad;
+  const m0 = t[idx[0]] / 60, m1 = t[idx[idx.length - 1]] / 60, ml = 100, mr = 18, mt = 34, mb = 62, iw = W - ml - mr, ih = H - mt - mb;
+  const Xm = m => ml + (m - m0) / ((m1 - m0) || 1) * iw, X = i => Xm(t[i] / 60), Y = v => mt + (hi - v) / (hi - lo) * ih;
+  const ticks = (a, b, n) => { const r = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(r || 1))), s = [1, 2, 5, 10].find(k => k * p >= r) * p, out = []; for (let v = Math.ceil(a / s) * s; v <= b + 1e-9; v += s) out.push(v); return out; };
+  const runs = []; idx.forEach((i, j) => { if (!j || i - idx[j - 1] > 1) runs.push([]); runs[runs.length - 1].push(i); });
+  c.clearRect(0, 0, W, H); c.font = '22px monospace'; c.lineWidth = 1.5;
+  ticks(lo, hi, 4).forEach(v => { c.strokeStyle = 'rgba(143,166,164,.22)'; c.beginPath(); c.moveTo(ml, Y(v)); c.lineTo(W - mr, Y(v)); c.stroke(); c.fillStyle = '#8fa6a4'; c.textAlign = 'right'; c.fillText(Math.round(v), ml - 12, Y(v) + 7); });
+  c.strokeStyle = '#8fa6a4'; c.beginPath(); c.moveTo(ml, mt + ih); c.lineTo(W - mr, mt + ih); c.stroke();
+  ticks(m0, m1, 6).forEach(m => { c.beginPath(); c.moveTo(Xm(m), mt + ih); c.lineTo(Xm(m), mt + ih + 8); c.stroke(); c.textAlign = 'center'; c.fillText(Math.round(m), Xm(m), mt + ih + 32); });
+  c.fillStyle = '#d3dfdb'; c.textAlign = 'right'; c.fillText('nT', ml - 12, 22);
+  c.textAlign = 'center'; c.fillText('minutes since the start of the flight recording', ml + iw / 2, H - 4); c.textAlign = 'left';
+  if (o.fill) runs.forEach(r => { c.fillStyle = o.fill[2]; c.beginPath(); let st = false;
+    r.forEach(i => { const v = o.fill[0][i]; if (v != null) { c[st ? 'lineTo' : 'moveTo'](X(i), Y(v)); st = true; } });
+    for (let j = r.length - 1; j >= 0; j--) { const i = r[j], v = o.fill[1] === 'h' ? o.hline[0] : o.fill[1][i]; if (v != null) c.lineTo(X(i), Y(v)); } c.closePath(); c.fill(); });
+  if (o.hline) { c.strokeStyle = o.hline[1]; c.lineWidth = 3; c.setLineDash([14, 9]); c.beginPath(); c.moveTo(ml, Y(o.hline[0])); c.lineTo(W - mr, Y(o.hline[0])); c.stroke(); c.setLineDash([]); }
+  ser.forEach(q => { c.strokeStyle = q.col; c.lineWidth = 3.2; runs.forEach(r => { c.beginPath(); let pen = false; r.forEach(i => { const v = q.a[i]; if (v == null) { pen = false; return; } pen ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)); pen = true; }); c.stroke(); }); });
 }
 const VIEWS = []; DATA.stages.forEach((st, i) => { VIEWS.push({si: i}); if (i === 0) VIEWS.push({si: 0, lag: 1}, {si: 0, lag: 2}); });
 const ul = a => '<ul>' + a.map(t => `<li>${t}</li>`).join('') + '</ul>';
@@ -574,12 +581,12 @@ function stepCard(vi) {
   let head = st.step ? 'M2 step ' + st.step : 'M2 start', P, body = '', after = null, chg;
   if (V.lag === 1) {
     head = 'M2 step 1 · GPS lag: measure'; P = [['pairs of lines used', L.n + ' (same line, both directions)'], ['measured lag', C.lag_s.toFixed(2) + ' s']]; chg = 'Nothing changes: this step only measures';
-    body = `<img src="${L.img}">` + ul([`Line ${L.line} flown east and west: a late sensor shifts the same anomaly in opposite directions.`, `This pair is offset by about 15 m. The campaign value is the median of ${L.n} pairs: <b>${C.lag_s.toFixed(2)} s</b>, which is ${(C.lag_s * L.vel).toFixed(1)} m at ${L.vel.toFixed(0)} m/s.`, 'The delay is the same for every reading, so one value serves the whole campaign.']);
+    body = `<img src="${L.img}">` + ul([`Figure: line ${L.line}, flown east and west.`, `Measured on ${L.n} pairs of lines: median <b>${C.lag_s.toFixed(2)} s</b>, ${(C.lag_s * L.vel).toFixed(1)} m at ${L.vel.toFixed(0)} m/s${L.std != null ? ` (spread ${(+L.std).toFixed(2)} s)` : ''}.`, 'One value for the whole campaign.']);
   } else if (V.lag === 2) {
     head = 'M2 step 2 · GPS lag: apply or not'; P = [['lag_tolerable_s', C.lag_tol.toFixed(2) + ' s'], ['decision', 'not applied']]; chg = 'Nothing changes: lag below the limit';
     const w = 480 * C.lag_s / C.lag_tol;
     body = `<svg viewBox="0 0 540 74"><rect x="40" y="14" width="480" height="18" rx="3" fill="#2a3c3a"/><rect x="40" y="14" width="${w}" height="18" rx="3" fill="#e8c27a"/><text x="40" y="52" font-size="14" fill="#e8c27a">measured ${C.lag_s.toFixed(2)} s</text><text x="520" y="52" font-size="14" text-anchor="end" fill="#8fa6a4">limit ${C.lag_tol.toFixed(2)} s (about ${Math.round(C.line_sp / 4)} m)</text></svg>` +
-      ul([`The limit is a quarter of the line spacing: a shift below it does not change the maps.`, `Measured ${C.lag_s.toFixed(2)} s is below ${C.lag_tol.toFixed(2)} s, so the correction is <b>not applied</b>: coordinates and magnetic values stay as they are.`, `Applying it anyway (a shift of ${L.k} samples) would change the median point by ${L.med.toFixed(2)} nT, 95 % of the points by less than ${L.p95.toFixed(2)} nT, and a few points up to ${L.mx.toFixed(0)} nT where the anomaly is sharp.`]);
+      ul([`Limit: a quarter of the line spacing, ${C.lag_tol.toFixed(2)} s (about ${Math.round(C.line_sp / 4)} m).`, `Measured ${C.lag_s.toFixed(2)} s, below the limit: <b>not applied</b>.`, `Effect if applied (${L.k} samples): median ${L.med.toFixed(2)} nT, 95 % of the points below ${L.p95.toFixed(2)} nT, maximum ${L.mx.toFixed(0)} nT.`]);
   } else {
     P = [
       [['input', 'Mag1C, Mag2C']],
@@ -587,21 +594,23 @@ function stepCard(vi) {
       [['igrf_model', C.igrf]], [['bias', 'one per sensor, from E and W lines']], [['sensor_average', C.avg]],
       [['tieline_spacing_m', C.tie_sp], ['adjusts', 'one constant per line']], [['line_spacing_m', C.line_sp], ['cutoff', '4 x line spacing = ' + 4 * C.line_sp + ' m']]][k];
     chg = v.corr != null ? `Change in this step: median <b>${r1(v.corr)} nT</b>, from ${r1(v.dlo)} to ${r1(v.dhi)} nT (2nd to 98th percentile)` : 'First map: nothing to compare';
-    if (k === 0) body = ul(['Mag1 and Mag2 are two sensors that record the same ground at the same time.', 'Use <b>Sensor 1 / Sensor 2</b> above to compare their maps.', 'Steps 3 to 5 follow the sensor you pick; step 6 combines both.']);
-    if (k === 1) { body = '<canvas width="1080" height="250"></canvas>' + ul(['A base station on the ground records the field all day while the aircraft flies.', `Blue: base reading. Red dashed: fixed reference (${C.ref} nT).`, 'Base above the reference: the flight data is lowered by the gap. Below: raised.', `On the survey lines the correction goes from ${Math.min(...onl2.map(i => f.dd[i])).toFixed(1)} to ${Math.max(...onl2.map(i => f.dd[i])).toFixed(1)} nT.`]);
-      after = cv => mini(cv, [{a: f.bm, col: '#5ec2d6'}], {idx: all.filter(i => f.bm[i] != null && f.bm[i] > 50000), fill: [f.bm, 'h', 'rgba(232,194,122,.35)'], hline: [C.ref, '#e2725b']}); }
-    if (k === 2) { body = '<canvas width="1080" height="250"></canvas>' + ul(['IGRF is a model of the main field of the Earth: smooth, depends on place, height and date.', 'Blue: measured field. Grey: model at the same points.', 'The shaded gap is what remains: the anomaly of the rocks.', 'The model is not a constant: it varies by tens of nT from north to south over the survey.']);
-      after = cv => mini(cv, [{a: f.ig, col: '#aab6b4'}, {a: f.md, col: '#5ec2d6'}], {idx: onl, fill: [f.md, f.ig, 'rgba(232,194,122,.35)']}); }
+    if (k === 0) body = ul(['Input: Mag1C and Mag2C, compensated in the aircraft.', '<b>Sensor 1 / Sensor 2</b> above switch between the two maps.', 'Steps 3 to 5 follow the sensor picked; step 6 combines both.']);
+    if (k === 1) { const bi = all.filter(i => f.bm[i] != null && f.bm[i] > 50000), bv = bi.map(i => f.bm[i]);
+      body = `<div class="ct">Base station during flight ${f.id}, against time</div><canvas width="1080" height="300"></canvas>` + ul([`One curve: the field read by the base station on the ground (blue, ${Math.min(...bv).toFixed(1)} to ${Math.max(...bv).toFixed(1)} nT) while the aircraft was flying. Red dashed: reference ${C.ref} nT. Shaded: the gap between them, the correction at each moment.`, `Base station: Tagesgang files of the campaign, ${C.base_use === 'raw' ? 'raw readings' : 'filtered (' + C.base_win + ' s window)'}.`, `Correction on the survey lines: ${Math.min(...onl2.map(i => f.dd[i])).toFixed(1)} to ${Math.max(...onl2.map(i => f.dd[i])).toFixed(1)} nT.`]);
+      after = cv => mini(cv, [{a: f.bm, col: '#5ec2d6'}], {idx: bi, fill: [f.bm, 'h', 'rgba(232,194,122,.35)'], hline: [C.ref, '#e2725b']}); }
+    if (k === 2) { const iv = onl.map(i => f.ig[i]);
+      body = `<div class="ct">Flight ${f.id}, survey lines only, against time</div><canvas width="1080" height="300"></canvas>` + ul(['Each piece is one survey line; the gaps are the turns between lines.', 'Blue: measured field (sensor 1, after the diurnal correction). White: IGRF at the same points. Shaded: the difference, which is what step 4 keeps.', `Model: ${C.igrf}, at the position, GPS altitude and date of each point. On the lines of this flight: ${Math.min(...iv).toFixed(0)} to ${Math.max(...iv).toFixed(0)} nT.`]);
+      after = cv => mini(cv, [{a: f.md, col: '#5ec2d6'}, {a: f.ig, col: '#ffffff'}], {idx: onl, fill: [f.md, f.ig, 'rgba(232,194,122,.35)']}); }
     if (k === 3) { const h = C.head['s' + sn], gb = h.eb - h.wb, ga = h.ea - h.wa, lo = Math.min(h.eb, h.wb, h.ea, h.wa) - .6, hi = Math.max(h.eb, h.wb, h.ea, h.wa) + .6, X = x => 40 + (x - lo) / (hi - lo) * 480;
       const row = (y, e, w, lab, g) => `<text x="6" y="${y + 5}" font-size="13" fill="#8fa6a4">${lab}</text><line x1="${X(e)}" y1="${y}" x2="${X(w)}" y2="${y}" stroke="#8fa6a4" stroke-width="2"/><circle cx="${X(e)}" cy="${y}" r="9" fill="#e8c27a"/><circle cx="${X(w)}" cy="${y}" r="9" fill="#5ec2d6"/><text x="${(X(e) + X(w)) / 2}" y="${y - 14}" font-size="13" text-anchor="middle" fill="#d3dfdb">E minus W = ${g > 0 ? '+' : ''}${g.toFixed(2)} nT</text>`;
-      body = `<svg viewBox="0 0 540 130">${row(40, h.eb, h.wb, 'before', gb)}${row(98, h.ea, h.wa, 'after', ga)}</svg>` + ul([`Dots: mean level of the lines flown east (amber) and west (blue), sensor ${sn}.`, 'The same ground should read the same in both directions: the difference is the heading error.', `One bias (${h.bias.toFixed(2)} nT) is subtracted on east lines and added on west lines; the gap closes from ${gb.toFixed(2)} to ${ga.toFixed(2)} nT.`]); }
-    if (k === 4) body = ul(['Mag1 and Mag2 are combined into one value per point.', `Setting <b>sensor_average</b> = ${C.avg}: the mean of both, unless one sensor has more than twice the noise of the other; then only the quieter one is used.`, 'In this run most flights end up using Mag1 alone.']);
-    if (k === 5) body = ul(['At every crossing of a production line with a tie line, both should read the same.', 'The differences give one constant per line, so that the crossings agree.', ...(FL.artN ? [`<span style="color:#f06fb3">Pink: ${FL.artN} planned tie lines are missing or incomplete (${DATA.survey.filter(l => !l.flown && String(l.id)[0] === '3').length} never flown, line ${FL.artPartial.join(', ')} only partly).</span>`, `<span style="color:#f06fb3">The specialist replaced them with artificial ties made from the flight plan; our levelling uses only the real ones.</span>`] : [])]);
-    if (k === 6) body = ul(['Levelling leaves faint stripes parallel to the lines.', 'Each line is compared with its two neighbours and the smooth part of the difference is removed.', 'Only production lines are changed; tie lines stay as they are.']);
+      body = `<svg viewBox="0 0 540 130">${row(40, h.eb, h.wb, 'before', gb)}${row(98, h.ea, h.wa, 'after', ga)}</svg>` + ul([`Dots: mean level of the lines flown east (amber) and west (blue), sensor ${sn}.`, `Bias: ${h.bias.toFixed(2)} nT, subtracted on east lines and added on west lines.`, `E minus W: ${gb.toFixed(2)} nT before, ${ga.toFixed(2)} nT after.`]); }
+    if (k === 4) body = ul([`Setting <b>sensor_average</b> = ${C.avg}: mean of both, or only the quieter sensor when one has more than twice the noise of the other.`, 'In this run most flights use Mag1 alone.']);
+    if (k === 5) { const nv = DATA.survey.filter(l => !l.flown && String(l.id)[0] === '3').length, np = FL.artPartial || [];
+      body = ul([`Tie lines every ${C.tie_sp} m. One constant per line, from the differences at the crossings.`, ...(FL.artN ? [`<span style="color:#f06fb3">Pink: artificial tie lines. ${FL.artN} planned tie lines are missing or incomplete (${nv} never flown${np.length ? ', line ' + np.join(', ') + ' only partly' : ''}).</span>`, `<span style="color:#f06fb3">Our levelling uses only the real tie lines.</span>`] : [])]); }
+    if (k === 6) body = ul(['Each production line is compared with its two neighbours.', `Cutoff: 4 x line spacing = ${4 * C.line_sp} m.`, 'Tie lines are not changed.']);
   }
   bl.style.display = 'block';
-  bl.innerHTML = `<div class="sc"><div class="h">${head} · ${V.lag ? '' : st.name}</div>${body}<div class="pp">${P.map(([a, b]) => `<div class="pr"><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="c"><span>${chg}</span>${!V.lag && dvOf(k) ? `<button class="btn sm ${DIFF ? 'on' : ''}" id="dbtn">${DIFF ? 'Show the map' : 'Show the change'}</button>` : ''}</div></div>`.replace(' · </div>', '</div>');
-  if ($('dbtn')) $('dbtn').onclick = () => { auto = false; token++; setDiff(!DIFF); };
+  bl.innerHTML = `<div class="sc"><div class="h">${head} · ${V.lag ? '' : st.name}</div>${body}<div class="pp">${P.map(([a, b]) => `<div class="pr"><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="c"><span>${chg}</span></div></div>`.replace(' · </div>', '</div>');
   if (after) after(bl.querySelector('canvas'));
 }
 function s6() {
@@ -620,7 +629,7 @@ function s6() {
     stepCard(vi);
   }
   stg(0);
-  const step = () => { if (cur >= VIEWS.length - 1) { later(2500, () => { if (auto) go(SC.indexOf(s7), true); }); return; } stg(cur + 1); later(1800, () => setDiff(true)); later(5200, step); };
+  const step = () => { if (cur >= VIEWS.length - 1) { later(2500, () => { if (auto) go(SC.indexOf(s7), true); }); return; } stg(cur + 1); later(5200, step); };
   if (auto) later(3200, step);
   $('ctrl').insertAdjacentHTML('beforeend', `<button class="btn" id="anim">Animate steps</button><button class="btn ${SENS ? '' : 'on'}" id="se0">Sensor 1</button><button class="btn ${SENS ? 'on' : ''}" id="se1">Sensor 2</button>`);
   $('anim').onclick = () => { token++; stg(0); later(3000, step); };
@@ -697,7 +706,6 @@ const dbg = location.hash.match(/c=([-\d.,]+)/); if (dbg) { const v = dbg[1].spl
 const dbf = location.hash.match(/f=([\d.]+)/); if (dbf) { token++; const p = +dbf[1]; if (SC[scene] === s1 || SC[scene] === s5) { setProgress(p); } if (SC[scene] === s2) FL.segs.forEach((s, i) => s.e.style.opacity = i < p * FL.segs.length ? (s.lid ? 1 : .5) : 0); }
 if (location.hash.includes('stack') && $('stk')) $('stk').click();
 const dkm = location.hash.match(/k=(\d)/); if (dkm && SC[scene] === s6) { token++; $('pills').querySelectorAll('button')[+dkm[1]].click(); }
-if (location.hash.includes('diff') && SC[scene] === s6) setDiff(true);
 const dfm = location.hash.match(/fill=(\d)/); if (dfm && SC[scene] === s7) { token++; setFill(+dfm[1]); }
 </script>
 </body>

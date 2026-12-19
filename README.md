@@ -11,7 +11,8 @@ and the final anomaly, over a satellite base map.
 | Campaign | Page |
 |---|---|
 | Mongolia 2022 (Nisleg) | [nisleg_2022/](https://bordonpablo.github.io/airborne-survey-viewer/nisleg_2022/) |
-| Mongolia 2019 (Mandalgobi) | [mandalgobi_2019/](https://bordonpablo.github.io/airborne-survey-viewer/mandalgobi_2019/) |
+
+Mandalgobi 2019 is built locally only (`mandalgobi_2019/` is in `.gitignore`), not published.
 
 The processing itself is done by [airborne-survey-explorer](https://github.com/bordonpablo/airborne-survey-explorer).
 This repository only visualises its results.
@@ -31,10 +32,10 @@ The "Settings used" card shows the parameters of the run, read from the run's `c
 Speed selector (0.25x to 2x) at the bottom left.
 
 URL shortcuts for checking a view: `#7` opens scene 7, `#9,stack` the stacked view,
-`#8,k=5` the corrections scene at step 5 (tie-line levelling),
+`#8,k=7` the corrections scene at tie-line levelling,
 `#9,fill=3` the final scene clipped to the covered area.
 Map scale: always real nT, with the range of each step taken from its own values (2nd to 98th percentile).
-The change maps show output minus input of each step, also in real nT. No median or mean is subtracted.
+The corrections scene shows only the map after each step (no change maps). No median or mean is subtracted.
 Tie-line points outside the area covered by production lines are not drawn in the magnetic maps.
 The filled final map is a thin-plate spline (minimum curvature) over cell means of the final anomaly,
 evaluated only within 0.7 line spacings of the data and upsampled with a cubic interpolation.
