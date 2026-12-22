@@ -16,7 +16,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #base{position:absolute;left:0;top:0;display:block;opacity:1}
 .stage{position:absolute;left:0;top:0;opacity:0;transition:opacity .9s,transform .9s;pointer-events:none}
 .lyrlbl{position:absolute;font:600 34px "DM Mono",Consolas,monospace;color:var(--acc);white-space:nowrap;opacity:0;transition:opacity .9s;transform-origin:0 0}
-#ov{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+#ov{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;transform:translateZ(.1px)}  /* just above the maps: in the same plane, Firefox hides it */
+/* aircraft in 3D: +z is up. Its size is constant on screen, its height is in map units */
+#air{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;pointer-events:none}
+#air div{position:absolute;left:0;top:0}
+#airP{width:0;height:0;transform-style:preserve-3d}
+#airS{width:44px;height:44px;margin:-22px 0 0 -22px;background:radial-gradient(ellipse 34% 50% at 50% 50%,rgba(0,0,0,.75),rgba(0,0,0,.4) 50%,rgba(0,0,0,0) 100%)}
+#airM{width:2px;height:100px;margin:-100px 0 0 -1px;transform-origin:50% 100%;background:rgba(232,194,122,.75)}
+#flybar{position:absolute;left:40%;bottom:88px;display:none;z-index:6;align-items:center;gap:10px;white-space:nowrap;font:500 13px "DM Mono",Consolas,monospace;color:var(--acc)}
+#flybar .pills button{min-width:38px;height:26px;font-size:12px;padding:0 8px}
 #ov .tr{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #ov text{font-family:"DM Mono",Consolas,monospace;fill:#e9efe9}
 #panel{position:absolute;left:0;top:0;bottom:0;width:min(40vw,570px);padding:38px 34px 28px 42px;display:flex;flex-direction:column;gap:14px;
@@ -44,9 +52,9 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 .big{font:400 40px Georgia,serif;color:var(--acc)}
 #bottom{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;gap:28px;font-size:15px;color:var(--mut);z-index:4;pointer-events:none}
 #bottom span{pointer-events:none}
-#scrubwrap{position:absolute;left:40%;bottom:54px;width:min(34vw,520px);display:none;z-index:6;align-items:center;gap:14px}
+#scrubwrap{position:absolute;left:40%;bottom:54px;width:min(46vw,720px);display:none;z-index:6;align-items:center;gap:14px}
 #scrub{flex:1;accent-color:var(--acc)}
-#readout{font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:nowrap}
+#readout{font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:nowrap;min-width:440px}
 #legend{position:absolute;right:34px;bottom:56px;width:300px;display:none;z-index:6}
 #legend canvas{width:100%;height:12px;display:block;border-radius:2px}
 #legend .lb{display:flex;justify-content:space-between;font:13.5px "DM Mono",Consolas,monospace;color:#d3dfdb;margin-top:4px}
@@ -112,7 +120,7 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 </style>
 </head>
 <body>
-<div id="vp"><div id="world"><img id="base" alt=""><div id="stages"></div><svg id="ov"></svg></div></div>
+<div id="vp"><div id="world"><img id="base" alt=""><div id="stages"></div><svg id="ov"></svg><div id="air"><div id="airS"></div><div id="airM"></div><div id="airP"></div></div></div></div>
 <div id="panel">
   <div class="kick" id="kick"></div>
   <h1 id="title"></h1>
@@ -124,6 +132,7 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 </div>
 <div id="charts"></div>
 <div id="bl"></div>
+<div id="flybar"><button class="btn sm" id="follow" title="The camera follows the aircraft. Drag the map to release it">Follow</button><button class="btn sm" id="slow" title="Fly at about 25 times real speed">Slow flight</button><span id="exl"></span><span class="pills" id="expills"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="20">×20</button><button data-v="40">×40</button></span></div>
 <div id="scrubwrap"><input type="range" id="scrub" min="0" max="1000" value="0"><span id="readout"></span></div>
 <div id="legend"><div class="t" id="lgt"></div><canvas id="lgc" width="300" height="12"></canvas><div class="lb"><span id="lglo"></span><span id="lgmid">0</span><span id="lghi"></span></div></div>
 <div id="bottom"><span>Drag to move</span><span>Scroll to zoom</span><span>Right-drag to rotate and tilt</span><span>Arrow keys to change step</span></div>
@@ -147,7 +156,28 @@ function render() {
   ov.querySelectorAll('[data-k]').forEach(e => {
     e.setAttribute('transform', `translate(${e.dataset.x},${e.dataset.y}) rotate(${-cam.rot}) scale(${1 / cam.zoom})`);
   });
-  const pl = ov.querySelector('#plane'); if (pl) pl.setAttribute('transform', `translate(${pl.dataset.x},${pl.dataset.y}) rotate(${pl.dataset.a}) scale(${1 / cam.zoom})`);
+  placeAir();
+}
+/* ---------------- aircraft (HTML in the 3D scene) ---------------- */
+let EXAG = 20, follow = false, slow = false, curP = 0;
+const AIR = {x: 0, y: 0, h: 0, a: 0, roll: 0, pitch: 0, size: 1};   // map px, map px, metres above ground, degrees
+const airH = () => AIR.h * EXAG / DATA.mpp;                          // height in map units
+function placeAir() {   // order: position, heading, pitch (nose up > 0), roll (right wing down > 0)
+  const k = 1 / cam.zoom, s = k * AIR.size, h = airH(), at = `translate3d(${AIR.x}px,${AIR.y}px,`;
+  $('air').style.transform = `scale3d(1,1,${cam.zoom})`;   // the scale() of #world leaves z unscaled
+  $('airP').style.transform = `${at}${h + 3 * s}px) rotateZ(${AIR.a}deg) rotateX(${-AIR.pitch}deg) rotateY(${AIR.roll}deg) scale3d(${s},${s},${s})`;
+  $('airS').style.transform = `${at}.5px) rotateZ(${AIR.a}deg) scale(${s})`;
+  if (FL) FL.plane.setAttribute('transform', `translate(${AIR.x},${AIR.y}) rotate(${AIR.a}) scale(${k})`);
+  $('airM').style.transform = `${at}.5px) rotateZ(${-cam.rot}deg) rotateX(-90deg) scale(${k * .8},${h / 100})`;
+}
+{ // flat parts, nose towards -y: [width, length, z, y, upright, colour, outline]
+  const part = (w, l, z, y, up, c, clip) => { const e = document.createElement('div');
+    e.style.cssText = `width:${w}px;height:${l}px;margin:${-l / 2}px 0 0 ${-w / 2}px;background:${c};clip-path:polygon(${clip});transform:translate3d(0,${y}px,${z}px)${up ? ' rotateY(90deg)' : ''}`; $('airP').appendChild(e); };
+  const body = '50% 0,80% 7%,100% 22%,100% 48%,68% 100%,32% 100%,0 48%,0 22%,20% 7%';
+  part(6, 36, 0, 0, 0, '#d9b067', body); part(6.5, 36, 0, 0, 1, '#a98445', body);
+  part(46, 8, 2.5, -4, 0, '#e8c27a', '44% 0,56% 0,100% 28%,100% 80%,56% 100%,44% 100%,0 80%,0 28%');
+  part(17, 5.5, 1, 15, 0, '#e8c27a', '40% 0,60% 0,100% 45%,100% 100%,0 100%,0 45%');
+  part(9, 8, 4.5, 14, 1, '#c79f57', '100% 0,100% 100%,0 100%,0 55%');
 }
 function fitCam(b, tilt, rot, k) {
   const vw = vp.clientWidth, vh = vp.clientHeight, pw = Math.min(vw * .40, 570);
@@ -172,7 +202,7 @@ function goCam(t, dur = 1600) {
 function setCam(t) { camTok++; Object.assign(cam, t); render(); }
 /* interaction */
 let dragging = null;
-vp.addEventListener('mousedown', e => { camTok++; dragging = {x: e.clientX, y: e.clientY, btn: e.button}; vp.classList.add('drag'); e.preventDefault(); });
+vp.addEventListener('mousedown', e => { setFollow(false); camTok++; dragging = {x: e.clientX, y: e.clientY, btn: e.button}; vp.classList.add('drag'); e.preventDefault(); });
 addEventListener('mouseup', () => { dragging = null; vp.classList.remove('drag'); });
 vp.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
@@ -185,7 +215,7 @@ addEventListener('mousemove', e => {
   }
   render();
 });
-vp.addEventListener('wheel', e => { camTok++; cam.zoom = Math.max(.12, Math.min(8, cam.zoom * Math.exp(-e.deltaY * .0012))); render(); e.preventDefault(); }, {passive: false});
+vp.addEventListener('wheel', e => { if (follow) { setFollow.zoom(Math.exp(-e.deltaY * .0012)); e.preventDefault(); return; } camTok++; cam.zoom = Math.max(.12, Math.min(8, cam.zoom * Math.exp(-e.deltaY * .0012))); render(); e.preventDefault(); }, {passive: false});
 
 /* ---------------- fixed layers ---------------- */
 $('base').src = DATA.base; $('base').width = W; $('base').height = H;
@@ -241,6 +271,7 @@ function turboCss(t) { // polynomial approximation of the turbo colormap
 /* ---------------- flight layer (SVG) ---------------- */
 const mk = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (p || ov).appendChild(e); return e; };
 let FL = null;
+const median = a => a.sort((p, q) => p - q)[a.length >> 1];
 function dOf(f, i0, i1) { let d = `M${f.x[i0]},${f.y[i0]}`; for (let i = i0 + 1; i <= i1; i++) d += `L${f.x[i]},${f.y[i]}`; return d; }
 function buildFlight() {
   ov.innerHTML = ''; const f = fl; FL = {segs: [], planned: [], lbls: []};
@@ -267,9 +298,10 @@ function buildFlight() {
   FL.gLbl = mk('g', {});
   f.lines.forEach(l => { if (!l.planned) return; const g = mk('g', {class: 'lbl', 'data-k': 1, 'data-x': l.planned[0] - 8, 'data-y': l.planned[1]}, FL.gLbl);
     mk('text', {x: 0, y: 4, 'text-anchor': 'end', 'font-size': 13, fill: col(l.id)}, g).textContent = l.id; });
-  // aircraft
-  FL.plane = mk('g', {id: 'plane', 'data-x': f.x[0], 'data-y': f.y[0], 'data-a': 0});
+  // aircraft: flat symbol (M0) and 3D model (M1)
+  FL.plane = mk('g', {id: 'plane'});
   mk('circle', {r: 11, fill: '#e8c27a', 'fill-opacity': .22}, FL.plane); mk('path', {d: 'M0,-9 L5,7 L0,4 L-5,7 Z', fill: '#e8c27a', stroke: '#0a1418', 'stroke-width': 1}, FL.plane);
+  FL.air = $('air'); FL.lastI = 0; FL.v = median(f.spd.filter(v => v > 70)) / 3.6 / DATA.mpp || 1;   // aircraft; typical speed in map px per second
   // both flights, valid on-line segments only (selection scene)
   FL.gSel = mk('g', {}); FL.sel = [];
   DATA.flights.forEach((ff, fi) => { let a = 0; for (let i = 1; i <= ff.n; i++) if (i === ff.n || ff.lid[i] !== ff.lid[a] || ff.ok[i] !== ff.ok[a]) {
@@ -291,7 +323,7 @@ function buildFlight() {
 }
 function vis(o) { // what is visible
   FL.gPlan.style.display = o.plan ? '' : 'none'; FL.full.style.display = o.full ? '' : 'none'; FL.gSeg.style.display = o.segs ? '' : 'none';
-  FL.gLbl.style.display = o.lbl ? '' : 'none'; FL.gSel.style.display = o.sel ? '' : 'none'; FL.gPoly.style.display = o.poly ? '' : 'none'; FL.plane.style.display = o.plane ? '' : 'none'; FL.gOut.style.display = o.out ? '' : 'none'; FL.gSV.style.display = o.sv ? '' : 'none'; FL.gArt.style.display = 'none'; FL.gCov.style.display = 'none';
+  FL.gLbl.style.display = o.lbl ? '' : 'none'; FL.gSel.style.display = o.sel ? '' : 'none'; FL.gPoly.style.display = o.poly ? '' : 'none'; FL.plane.style.display = o.plane ? '' : 'none'; FL.air.style.display = o.air ? '' : 'none'; $('flybar').style.display = o.air ? 'flex' : 'none'; FL.gOut.style.display = o.out ? '' : 'none'; FL.gSV.style.display = o.sv ? '' : 'none'; FL.gArt.style.display = 'none'; FL.gCov.style.display = 'none';
 }
 function flightBox() {
   const f = fl; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -306,16 +338,52 @@ function linesBox(all) {
 function campBox() { const b = DATA.bbox, m = DATA.margin || 300; return [b[0] - m, b[1] - m, b[2] + m, b[3] + m]; }
 
 /* ---------------- animation ---------------- */
-function run(dur, fn, done) { const my = token; let p = 0, last = performance.now(); (function f(now) { if (my !== token) return; p = Math.min(1, p + Math.max(0, now - last) * SPD / dur); last = now; fn(p); if (p < 1) requestAnimationFrame(f); else if (done) done(); })(last); }
+function run(dur, fn, done, p = 0) { const my = token; let last = performance.now(); (function f(now) { if (my !== token) return; p = Math.min(1, p + Math.max(0, now - last) * SPD / (typeof dur === 'function' ? dur() : dur)); last = now; fn(p); if (p < 1) requestAnimationFrame(f); else if (done) done(); })(last); }
 function later(ms, fn) { const my = token; setTimeout(() => { if (my === token) fn(); }, ms / SPD); }
 function finished(ms = 1500) { if (auto) later(ms, () => go(scene + 1, true)); }
+function at(v, s) { s = Math.max(0, Math.min(v.length - 1, s)); const i = Math.floor(s), b = v[Math.min(v.length - 1, i + 1)]; return v[i] + (b - v[i]) * (s - i); }
+function mean(v, s, w) { let q = 0; for (let m = -w; m <= w; m++) q += at(v, s + m); return q / (2 * w + 1); }
+/* flight animation: the whole flight in 9 to 26 s, or about 25 times real speed with Slow flight */
+const flyDur = () => slow ? FL.len / FL.v / 25 * 1000 : Math.min(26000, 9000 + fl.n * 1.1);
+let flying = -1;   // token of the flight animation that is running
+function fly(p = 0) { flying = token; run(flyDur, setProgress, () => { flying = -1; finished(1500); }, p); }
+function setSlow(on) { slow = on; $('slow').classList.toggle('on', on); }
+function setExag(v) { EXAG = v; $('exl').textContent = 'height ×' + v; $('expills').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === v)); placeAir(); }
+/* Follow: the camera stays behind the aircraft */
+let followTok = 0;
+function setFollow(on) {
+  if (on === follow) return;
+  follow = on; $('follow').classList.toggle('on', on); const my = ++followTok; camTok++;
+  if (!on) { AIR.size = 1; render(); return; }
+  setSlow(true); if (flying !== token) { token++; fly(curP >= 1 ? 0 : curP); }
+  let last = performance.now(), zoom = 2;
+  setFollow.zoom = f => { zoom = Math.max(.5, Math.min(8, zoom * f)); };
+  (function f(now) {
+    if (my !== followTok) return;
+    const dt = Math.max(0, Math.min(100, now - last)); last = now;
+    const e = 1 - Math.exp(-dt / 300), er = 1 - Math.exp(-dt / 700), pw = Math.min(vp.clientWidth * .40, 570);
+    cam.cx += (AIR.x - cam.cx) * e; cam.cy += (AIR.y - cam.cy) * e; cam.tilt += (55 - cam.tilt) * er;
+    cam.zoom *= Math.pow(zoom / cam.zoom, er); AIR.size += (1.8 - AIR.size) * er;
+    cam.rot += ((((-AIR.a - cam.rot) % 360) + 540) % 360 - 180) * er;
+    cam.sx += ((pw - reserveR) / 2 - cam.sx) * e; cam.sy += (airH() * cam.zoom * Math.sin(cam.tilt * Math.PI / 180) - cam.sy) * e;   // keeps the aircraft, not its shadow, in the centre
+    render(); requestAnimationFrame(f);
+  })(last);
+}
+$('follow').onclick = () => { if (!follow) return setFollow(true); setFollow(false); cam.rot = ((cam.rot + 188) % 360 + 360) % 360 - 188; goCam(fitCam(flightBox(), 40, -8)); };
+$('slow').onclick = () => setSlow(!slow);
+$('expills').querySelectorAll('button').forEach(b => b.onclick = () => setExag(+b.dataset.v));
+setExag(EXAG);
 function setProgress(p) {
   const f = fl, target = p * FL.len; let lo = 0, hi = f.n - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (FL.cum[m] < target) lo = m + 1; else hi = m; }
-  const i = lo; FL.full.style.strokeDasharray = `${target} ${FL.len * 2}`;
-  const j = Math.max(0, i - 6), a = Math.atan2(f.y[Math.min(f.n - 1, i + 3)] - f.y[j], f.x[Math.min(f.n - 1, i + 3)] - f.x[j]) * 180 / Math.PI + 90;
-  FL.plane.dataset.x = f.x[i]; FL.plane.dataset.y = f.y[i]; FL.plane.dataset.a = a; render();
+  const i = lo, c0 = i ? FL.cum[i - 1] : 0, s = i ? i - 1 + (target - c0) / (FL.cum[i] - c0 || 1) : 0;   // s: position between two samples
+  FL.full.style.strokeDasharray = `${target} ${FL.len * 2}`;
+  const w = Math.max(2, Math.min(12, Math.abs(i - FL.lastI))); FL.lastI = i; curP = p;   // average over the samples passed since the last frame, or the attitude flickers
+  const x0 = at(f.x, s - w - 3), y0 = at(f.y, s - w - 3), x1 = at(f.x, s + w + 3), y1 = at(f.y, s + w + 3);
+  if (Math.hypot(x1 - x0, y1 - y0) > .5) AIR.a = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI + 90;   // standing still: keep the last heading
+  AIR.x = at(f.x, s); AIR.y = at(f.y, s); AIR.h = mean(f.hgt, s, w); AIR.roll = mean(f.rol, s, w); AIR.pitch = mean(f.pit, s, w);
+  if (!follow) render();   // with Follow, its own loop draws
   const lid = f.lid[i], ok = f.ok[i];
-  $('readout').textContent = `GPS ${f.z[i]} m · ${lid ? 'line ' + lid + (ok ? '' : ' (outside the segment)') : 'transit or turn'}`;
+  $('readout').textContent = `GPS ${f.z[i]} m${SC[scene] === s5 ? ` · radar ${f.ralt[i] == null ? '-' : Math.round(f.ralt[i])} m` : ''} · ${lid ? 'line ' + lid + (ok ? '' : ' (outside the segment)') : 'transit or turn'}`;
   $('scrub').value = Math.round(p * 1000); if (CH.length && $('charts').style.display !== 'none') drawCharts(i);
 }
 $('scrub').addEventListener('input', e => { token++; auto = false; setProgress(e.target.value / 1000); });
@@ -406,7 +474,7 @@ function ctrl(opts) {
 function go(n, keepAuto) {
   n = Math.max(0, Math.min(LAST, n)); if (n === LAST && scene === LAST && keepAuto) return;
   if (!keepAuto && n !== scene) auto = auto && false;
-  token++; scene = n; reserveR = 0; $('bl').style.display = 'none'; $('bl').innerHTML = ''; $('charts').style.display = 'none'; $('scrubwrap').style.display = 'none'; $('legend').style.display = 'none'; showStage(-1);
+  setFollow(false); setSlow(false); token++; scene = n; reserveR = 0; $('bl').style.display = 'none'; $('bl').innerHTML = ''; $('charts').style.display = 'none'; $('scrubwrap').style.display = 'none'; $('legend').style.display = 'none'; showStage(-1);
   stacked = false; $('base').style.opacity = 1; [...stageEls, {im: filledEl, lb: {style: {}}}, {im: clipEl, lb: {style: {}}}].forEach(e => { e.im.style.transform = ''; e.lb.style.opacity = 0; });
   pills(); $('box').innerHTML = ''; buildFlightIfNeeded();
   params(); SC[n]();
@@ -462,14 +530,14 @@ function mergeScheme() {
 function s1() {
   panel('M0 · STEP 1', 'Flight track', ['GPS track of flight ' + fl.id + ' (' + fl.date + '): ' + fmtN(fl.n * 5) + ' samples at 10 per second.', 'M0 reads the files of the day and merges them into one table.', 'The clocks of the files decide the match, never the GPS position.', 'Move the aircraft with the slider below.']);
   ctrl({flights: 1}); vis({full: 1, plane: 1}); $('scrubwrap').style.display = 'flex'; $('box').innerHTML = ''; mergeScheme();
-  setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => run(Math.min(26000, 9000 + fl.n * 1.1), setProgress, () => finished(1500)));
+  setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => fly());
 }
 function s5() {
   panel('M1', 'Quality control', ['M1 checks how the aircraft flew against the limits in TestSurveyNav.csv: height, cross-track and speed. Red means outside.', 'The magnetic channels of both sensors (field and noise) are shown for information.', 'It does not change the data.']);
-  ctrl({flights: 1}); vis({full: 1, plane: 1, plan: 1}); $('scrubwrap').style.display = 'flex'; reserveR = Math.min(vp.clientWidth * .36, 580) + 40; buildCharts(); $('charts').style.display = 'flex';
+  ctrl({flights: 1}); vis({full: 1, air: 1, plan: 1}); $('scrubwrap').style.display = 'flex'; reserveR = Math.min(vp.clientWidth * .36, 580) + 40; buildCharts(); $('charts').style.display = 'flex';
   params([['qc.max_outside_pct', DATA.cfg.qc + ' %'], ['rule', 'a metric passes if at most this share of points is outside']]);
   $('box').innerHTML = navCard();
-  setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => run(Math.min(26000, 9000 + fl.n * 1.1), setProgress, () => finished(1500)));
+  setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => fly());
 }
 function s2() {
   panel('M0 · STEP 1', 'Line numbers', ['The navigation system writes the line number in the field <b>Wayp</b>.', 'M0 turns it into <b>line_id</b> and adds <b>flight_id</b> from the file name.', 'A segment is identified by (flight_id, line_id).', 'Grey: transit or turn, no line number.']);

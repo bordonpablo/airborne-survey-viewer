@@ -347,6 +347,28 @@ def stage_images(size, origin, poly):
     return out, filled, cov
 
 
+def aircraft_motion(d, ralt_m, spd_kmh):
+    """Altura sobre el terreno, alabeo y cabeceo para animar el avión (10 Hz, solo para dibujar).
+
+    La altura es el radar sin negativos ni saltos aislados (más de 30 m respecto de la mediana de 10 s) y suavizada (1 s).
+    Alabeo y cabeceo son los medidos por el sensor inercial (Roll, Pitch de los archivos MAG). El sensor da el cabeceo
+    positivo con la nariz hacia abajo: se cambia el signo. A los dos se les resta el sesgo de montaje (mediana en vuelo).
+    Salida: metros; grados, positivo = ala derecha abajo; grados, positivo = nariz arriba.
+    """
+    h = np.asarray(ralt_m, float); idx = np.arange(len(h))
+    med = pd.Series(h).rolling(101, center=True, min_periods=1).median().to_numpy()
+    good = np.isfinite(h) & (h >= 0) & (np.abs(h - med) <= 30)
+    h = ndimage.gaussian_filter1d(np.interp(idx, idx[good], h[good]), 10) if good.any() else np.zeros(len(h))
+    flying = np.nan_to_num(np.asarray(spd_kmh, float)) > 70
+
+    def angle(col, sign, lim):
+        v = sign * d[col].astype(float).interpolate(limit_direction="both").fillna(0).to_numpy()
+        if flying.any():
+            v = v - np.median(v[flying])
+        return np.clip(ndimage.gaussian_filter1d(v, 5), -lim, lim)
+    return h, angle("Roll", 1, 35), angle("Pitch", -1, 20)
+
+
 def flight_data(fid, origin, nav):
     sel = pd.read_csv(RUN / "m00_preparation/step_4_line_selection/line_selection.csv", dtype={"flight_id": str})
     sel = sel[sel.flight_id == fid]
@@ -354,7 +376,7 @@ def flight_data(fid, origin, nav):
     qc = pd.read_csv(RUN / "m01_qc/step_1_scan/qc_report.csv", dtype={"flight_id": str})
     qc = qc[qc.flight_id == fid].set_index("line_id")
     f = next((RUN / "m02_magnetics/data" / date).glob(f"flight_{fid}_m02.parquet"))
-    d = pd.read_parquet(f, columns=["M3clk", "Xdgps", "Ydgps", "Xgps", "Ygps", "Zgps", "Ralt", "Mag1", "Mag2", "Mag1D", "Mag2D", "Sk", "BaseMag", "Diurnal", "Mag1_Diurnal", "IGRF", "line_id", "line_valid"])
+    d = pd.read_parquet(f, columns=["M3clk", "Xdgps", "Ydgps", "Xgps", "Ygps", "Zgps", "Ralt", "Mag1", "Mag2", "Mag1D", "Mag2D", "Sk", "BaseMag", "Diurnal", "Mag1_Diurnal", "IGRF", "Roll", "Pitch", "line_id", "line_valid"])
     d = d[np.isfinite(d.Xgps) & np.isfinite(d.Ygps)].reset_index(drop=True)
     from pyproj import Transformer
     from src.m00_preparation.read_survey_nav import RALT_TO_M
@@ -370,6 +392,7 @@ def flight_data(fid, origin, nav):
         m_ = (d.line_id == lid_).to_numpy(dtype=bool, na_value=False)
         xt[m_] = _cross_track_signed_m(d[m_], A, (B - A) / np.linalg.norm(B - A), tr)
     d["spd"] = spd; d["xt"] = xt; d["ralt_m"] = d.Ralt * RALT_TO_M
+    d["hgt"], d["rol"], d["pit"] = aircraft_motion(d, d.ralt_m, spd)
     for k_, c_ in (("n1", "Mag1D"), ("n2", "Mag2D")):          # sensor noise: rms of the 4th difference over 5 s (50 samples), spikes clipped
         v_ = d[c_].clip(-5, 5)
         d[k_] = (v_ ** 2).rolling(50, min_periods=10, center=True).mean() ** 0.5
@@ -403,6 +426,8 @@ def flight_data(fid, origin, nav):
                 z=[int(v) if np.isfinite(v) else 0 for v in d.Zgps.values], lid=lid.tolist(), ok=ok.tolist(),
                 ralt=[round(float(v), 1) if np.isfinite(v) else None for v in d.ralt_m.values],
                 xt=[round(float(v), 1) if np.isfinite(v) else None for v in d.xt.values],
+                hgt=[round(float(v), 1) for v in d.hgt.values], rol=[round(float(v), 1) for v in d.rol.values],
+                pit=[round(float(v), 1) for v in d.pit.values],
                 spd=[round(float(v), 1) if np.isfinite(v) else None for v in d.spd.values],
                 t=[round((float(v) - m0_) / 1000, 1) for v in d.M3clk.values], sk=[int(v) if np.isfinite(v) else None for v in d.Sk.values],
                 bm=[round(float(v), 1) if np.isfinite(v) else None for v in d.BaseMag.values], dd=[round(float(v), 2) if np.isfinite(v) else None for v in d.Diurnal.values],
@@ -474,7 +499,8 @@ def main():
     for _, n in nav.iterrows():
         lo, la = tr2.transform([n.E_start, n.E_end], [n.N_start, n.N_end]); px, py = merc(lo, la)
         survey.append(dict(id=int(n.line_id), p=[round(float(px[0] - origin[0]), 1), round(float(py[0] - origin[1]), 1), round(float(px[1] - origin[0]), 1), round(float(py[1] - origin[1]), 1)], flown=int(n.line_id) in chosen, partial=bool(int(n.line_id) in partial_ties)))
-    data = dict(w=size[0], h=size[1], bbox=[round(v) for v in DATA_BBOX], base=base, stages=stages, filled=filled, cov=cov, poly=poly, thr=thr, navtxt=navtxt, survey=survey, cfg=cfg, flights=flights, cell=CELL, margin=MARGIN, m4=m4)
+    mpp = 40075016.686 * math.cos(math.radians((BBOX[1] + BBOX[3]) / 2)) / (2 ** Z * 256)      # metros por píxel del mundo
+    data = dict(w=size[0], h=size[1], mpp=round(mpp, 4), bbox=[round(v) for v in DATA_BBOX], base=base, stages=stages, filled=filled, cov=cov, poly=poly, thr=thr, navtxt=navtxt, survey=survey, cfg=cfg, flights=flights, cell=CELL, margin=MARGIN, m4=m4)
     html = (HERE / "template.html").read_text(encoding="utf-8").replace("/*DATA*/", "const DATA = " + json.dumps(data, separators=(",", ":")) + ";")
     html = (html.replace("__TITLE__", CAMP["title"]).replace("__CAMPAIGN_UP__", CAMP["title"].upper())
             .replace("__CAMPAIGN__", f'{CAMP["title"]}, {CAMP["place"]}'))

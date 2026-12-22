@@ -31,6 +31,14 @@ tilt; one button each, with its own real-value scale). Scene 10 appears only if 
 The "Settings used" card shows the parameters of the run, read from the run's `config.yaml` at build time.
 Speed selector (0.25x to 2x) at the bottom left.
 
+Scene 2 shows the aircraft as a flat symbol. In scene 7 (quality control) it flies at its radar height above a flat ground, with a shadow and a
+vertical line below it. The height is exaggerated (x20 by default; x1, x10, x20, x40). Roll and pitch are the ones
+measured by the inertial sensor (`Roll`, `Pitch` of the MAG files) without their median offset; the heading comes from
+the track. For drawing only, isolated radar jumps are removed and the values are smoothed; the text next to the slider
+and the QC charts keep the original radar height.
+*Slow flight* plays at about 25 times real speed (the normal playback shows the whole flight in up to 26 s).
+*Follow* puts the camera behind the aircraft and turns on Slow flight; drag the map to release it, scroll to zoom.
+
 URL shortcuts for checking a view: `#7` opens scene 7, `#9,stack` the stacked view,
 `#8,k=7` the corrections scene at tie-line levelling,
 `#9,fill=3` the final scene clipped to the covered area.
