@@ -38,7 +38,10 @@ vertical line below it. The height is exaggerated (x20 by default; x1, x10, x20,
 measured by the inertial sensor (`Roll`, `Pitch` of the MAG files) without their median offset; the heading comes from
 the track. For drawing only, isolated radar jumps are removed and the values are smoothed; the text next to the slider
 and the QC charts keep the original radar height.
-*Slow flight* plays at about 25 times real speed (the normal playback shows the whole flight in up to 26 s).
+*Height bars* leaves the flown height drawn as vertical bars: red above `radiometry.max_altitude_m`
+(160 m), violet where the cross-track is outside its limit, red with a violet top for both, blue otherwise, grey off the
+lines. The charts use the same colours; orange there is outside the band of the survey file but not above 160 m.
+*Slow flight* (on by default in scene 7, except in *Play all*) plays at about 25 times real speed (the normal playback shows the whole flight in up to 26 s).
 *Follow* puts the camera behind the aircraft and turns on Slow flight; drag the map to release it, scroll to zoom.
 
 The height maps use the same points as `height_map.png` of airborne-survey-explorer (M1). In the ground clearance map,

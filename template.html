@@ -11,7 +11,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #vp{position:absolute;inset:0;perspective:7000px;perspective-origin:50% 45%;cursor:grab;overflow:hidden;
   background:radial-gradient(ellipse at 60% 40%,#10262c 0%,#0a1418 70%)}
 #vp.drag{cursor:grabbing}
-#world{position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d;will-change:transform}
+#bars{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}   /* between the map and the aircraft */
+#world,#world2{position:absolute;left:0;top:0;transform-origin:0 0;transform-style:preserve-3d;will-change:transform}
 #stages{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d}
 #base{position:absolute;left:0;top:0;display:block;opacity:1}
 .stage{position:absolute;left:0;top:0;opacity:0;transition:opacity .9s,transform .9s;pointer-events:none}
@@ -27,13 +28,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 #flybar .pills button{min-width:38px;height:26px;font-size:12px;padding:0 8px}
 #ov .tr{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #ov text{font-family:"DM Mono",Consolas,monospace;fill:#e9efe9}
-#panel{position:absolute;left:0;top:0;bottom:0;width:min(40vw,570px);padding:38px 34px 28px 42px;display:flex;flex-direction:column;gap:14px;
-  background:linear-gradient(90deg,rgba(10,20,24,.92) 0%,rgba(10,20,24,.78) 70%,rgba(10,20,24,0) 100%);pointer-events:none;z-index:5}
-#panel>*{pointer-events:auto}
+#panel{position:absolute;left:0;top:0;bottom:0;width:min(40vw,570px);padding:38px 34px 64px 42px;display:flex;flex-direction:column;gap:20px;
+  background:linear-gradient(90deg,rgba(10,20,24,.96) 0%,rgba(10,20,24,.9) 78%,rgba(10,20,24,0) 100%);pointer-events:none;z-index:5}
+#panel>*{pointer-events:auto;flex-shrink:0}#panel>#box{flex-shrink:1}
 .kick{font:600 21px "DM Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--acc)}
 h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.01em}
-.lead{font-size:17.5px;line-height:1.42;color:#d3dfdb;margin:0;max-width:440px}
-.lead ul{margin:0;padding:0;list-style:none}.lead li{position:relative;padding-left:18px;margin:0 0 6px}.lead li::before{content:"";position:absolute;left:3px;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.lead{font-size:19px;line-height:1.5;color:#e9efe9;margin:0;max-width:480px}
+.lead ul{margin:0;padding:0;list-style:none}.lead li{position:relative;padding-left:22px;margin:0 0 13px}.lead li:last-child{margin-bottom:0}.lead li::before{content:"";position:absolute;left:3px;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--acc)}
 .pills{display:inline-flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:999px;background:rgba(10,20,24,.7);align-self:flex-start}
 .pills button{font:500 14px "DM Mono",Consolas,monospace;color:var(--mut);background:none;border:0;border-radius:999px;min-width:34px;height:30px;padding:0 10px;cursor:pointer}
 .pills button:hover{color:var(--ink)}
@@ -42,8 +43,12 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 .lk{background:none;border:0;color:var(--acc);font:500 15px inherit;cursor:pointer;padding:0}
 .lk:hover{text-decoration:underline}
 .sub{font:500 12.5px "DM Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
-#box{font-size:15.5px;line-height:1.5;color:#c3d3cf;max-width:440px;overflow:auto;min-height:0}
-#box table{border-collapse:collapse;width:100%;font:13.5px "DM Mono",Consolas,monospace}
+#box{font-size:17.5px;line-height:1.55;color:#dbe6e2;max-width:480px;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#4a6a6c transparent}
+#box:not(:empty){border-top:1px solid var(--line);padding-top:16px}
+#box .sub,#par .sub{margin-bottom:8px;color:#a9bdb9}
+#box .note{margin-top:12px;font-size:16px;color:#b3c5c1}
+@media (max-height:850px){#panel{gap:13px;padding-top:26px}.lead{font-size:17px;line-height:1.45}.lead li{margin-bottom:8px}#box{font-size:16px;line-height:1.5}#box:not(:empty){padding-top:11px}#box .note{margin-top:8px;font-size:15px}#box table,.pr{font-size:13.5px}}
+#box table{border-collapse:collapse;width:100%;font:14.5px "DM Mono",Consolas,monospace}
 #box td,#box th{padding:3px 8px 3px 0;text-align:left;white-space:nowrap;font-weight:400}
 #box th{color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 #box tr.sel{color:var(--acc)}
@@ -73,7 +78,7 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 #speed .pills button{min-width:40px;height:26px;font-size:12px;padding:0 8px}
 .qct{white-space:nowrap;font:500 13px "DM Mono",Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);display:flex;justify-content:space-between;align-items:baseline}
 .qct i{font-style:normal;color:var(--mut);font-size:10.5px;letter-spacing:.04em;text-transform:none}
-.pr{display:flex;justify-content:space-between;gap:14px;font:13.5px "DM Mono",Consolas,monospace;padding:2px 0}.pr span{color:var(--ok)}.pr b{font-weight:400;color:#d3dfdb;text-align:right}
+.pr{display:flex;justify-content:space-between;gap:14px;font:14.5px "DM Mono",Consolas,monospace;padding:2px 0}.pr span{color:var(--ok)}.pr b{font-weight:400;color:#d3dfdb;text-align:right}
 #par{display:none}
 .navcard{background:rgba(10,20,24,.82);border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin:6px 0 8px}
 .navcard pre{margin:0;font:13px/1.6 "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:pre}
@@ -92,19 +97,18 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 .fc pre{margin:0;font:13px/1.55 "DM Mono",Consolas,monospace;color:#d3dfdb;white-space:pre}
 .fc .t{font:500 12.5px "DM Mono",Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
 .fc i{font-style:normal;color:#7f9a97}.fc .g{color:var(--ok)}.fc .a{color:var(--acc)}
-.ms{background:rgba(10,20,24,.86);border:1px solid var(--line);border-radius:6px;padding:10px 14px;width:690px}
-.ms-h{font:500 13px "DM Mono",Consolas,monospace;color:var(--mut);margin-bottom:8px}.ms-h b{color:var(--acc);font-weight:600}
-.ms-r{display:flex;align-items:center;gap:8px}
-.ms-col{display:flex;flex-direction:column;gap:6px;width:176px}
-.ms-b{border:1px solid var(--line);border-left-width:4px;border-radius:4px;padding:5px 9px;background:rgba(20,36,40,.8)}
-.ms-b b{display:block;font:600 13.5px "DM Mono",Consolas,monospace}.ms-b small{display:block;font-size:12px;line-height:1.3;color:#a9bdb9}
-.ms-col .ms-b:nth-child(1){border-left-color:#e8c27a}.ms-col .ms-b:nth-child(2){border-left-color:#5ec2d6}.ms-col .ms-b:nth-child(3){border-left-color:#9bd36f}
-.ms-m{width:150px;border-left-color:#fff}
-.ms-ar{font-size:22px;color:var(--acc)}
-.ms-t{flex:1;min-width:0}.ms-t b{display:block;font:600 12.5px "DM Mono",Consolas,monospace;margin-bottom:3px;color:var(--ink)}
-.ms-t table{border-collapse:collapse;font:12px "DM Mono",Consolas,monospace;width:100%}
-.ms-t th{font-weight:500;padding:2px 5px;text-align:right;border-bottom:1px solid var(--line)}.ms-t td{padding:2px 5px;text-align:right;color:#d3dfdb}
-.ms-n{margin-top:8px;font-size:12.5px;color:#8fa6a4}
+.ms{background:rgba(10,20,24,.92);border:1px solid var(--line);border-radius:6px;padding:14px 18px;width:700px;--g:#5ec2d6;--m:#e8c27a;--s:#9bd36f}
+.ms-h{font:500 15px "DM Mono",Consolas,monospace;color:#b3c5c1;margin-bottom:10px}.ms-h b{color:var(--acc);font-weight:600}
+.ms-r{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ms-b{border:1px solid var(--line);border-top-width:4px;border-radius:4px;padding:8px 12px;background:rgba(20,36,40,.8)}
+.ms-b.g{border-top-color:var(--g)}.ms-b.m{border-top-color:var(--m)}.ms-b.s{border-top-color:var(--s)}
+.ms-b b{display:block;font:600 17px "DM Mono",Consolas,monospace}.ms-b small{display:block;font-size:15px;line-height:1.4;color:#dbe6e2}.ms-b i{font-style:normal;color:#a9bdb9}
+.ms-ar{font-size:22px;line-height:1;color:var(--acc);margin:12px 0 8px}.ms-ar span{font-size:15px;color:#dbe6e2;vertical-align:2px}
+.ms-t table{border-collapse:collapse;font:14.5px "DM Mono",Consolas,monospace;width:100%}
+.ms-t th{font-weight:500;font-size:13px;padding:3px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.ms-t td{padding:3px 5px;text-align:right}
+.ms-t .g{color:var(--g)}.ms-t .m{color:var(--m)}.ms-t .s{color:var(--s)}
+.ms-n{margin-top:10px;font-size:14.5px;color:#b3c5c1}
+@media (max-height:850px){.ms{padding:8px 14px}.ms-h{font-size:13px;margin-bottom:6px}.ms-b{padding:4px 10px}.ms-b b{font-size:14.5px}.ms-b small{font-size:13px;line-height:1.3}.ms-ar{font-size:16px;margin:6px 0 3px}.ms-ar span,.ms-n{font-size:13px}.ms-t table{font-size:13px}.ms-t td{padding:0 5px}.ms-n{margin-top:5px}}
 .ms-b,.ms-ar,.ms-t,.ms-n{opacity:0;transform:translateY(6px);transition:opacity .6s,transform .6s;transition-delay:calc(var(--d,0)*.7s)}
 .ms.go .ms-b,.ms.go .ms-ar,.ms.go .ms-t,.ms.go .ms-n{opacity:1;transform:none}
 #bl .sc{background:rgba(10,20,24,.9);border:1px solid var(--line);border-radius:6px;padding:12px 16px 10px;width:min(46vw,700px)}
@@ -120,7 +124,7 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 </style>
 </head>
 <body>
-<div id="vp"><div id="world"><img id="base" alt=""><div id="stages"></div><svg id="ov"></svg><div id="air"><div id="airS"></div><div id="airM"></div><div id="airP"></div></div></div></div>
+<div id="vp"><div id="world"><img id="base" alt=""><div id="stages"></div><svg id="ov"></svg></div><canvas id="bars"></canvas><div id="world2"><div id="air"><div id="airS"></div><div id="airM"></div><div id="airP"></div></div></div></div>
 <div id="panel">
   <div class="kick" id="kick"></div>
   <h1 id="title"></h1>
@@ -132,7 +136,7 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 </div>
 <div id="charts"></div>
 <div id="bl"></div>
-<div id="flybar"><button class="btn sm" id="follow" title="The camera follows the aircraft. Drag the map to release it">Follow</button><button class="btn sm" id="slow" title="Fly at about 25 times real speed">Slow flight</button><span id="exl"></span><span class="pills" id="expills"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="20">×20</button><button data-v="40">×40</button></span></div>
+<div id="flybar"><button class="btn sm" id="follow" title="The camera follows the aircraft. Drag the map to release it">Follow</button><button class="btn sm" id="slow" title="Fly at about 25 times real speed">Slow flight</button><button class="btn sm on" id="barb" title="Leave the height of the flight drawn behind the aircraft">Height bars</button><span id="exl"></span><span class="pills" id="expills"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="20">×20</button><button data-v="40">×40</button></span></div>
 <div id="scrubwrap"><input type="range" id="scrub" min="0" max="1000" value="0"><span id="readout"></span></div>
 <div id="legend"><div class="t" id="lgt"></div><canvas id="lgc" width="300" height="12"></canvas><div class="lb"><span id="lglo"></span><span id="lgmid">0</span><span id="lghi"></span></div></div>
 <div id="bottom"><span>Drag to move</span><span>Scroll to zoom</span><span>Right-drag to rotate and tilt</span><span>Arrow keys to change step</span></div>
@@ -151,15 +155,15 @@ const cam = {cx: W / 2, cy: H / 2, zoom: .5, tilt: 0, rot: 0, sx: 0, sy: 0};
 /* ---------------- camera ---------------- */
 function render() {
   const vw = vp.clientWidth, vh = vp.clientHeight;
-  world.style.transform = `translate(${vw / 2 + cam.sx}px,${vh / 2 + cam.sy}px) rotateX(${cam.tilt}deg) rotateZ(${cam.rot}deg) scale(${cam.zoom}) translate(${-cam.cx}px,${-cam.cy}px)`;
+  world.style.transform = $('world2').style.transform = `translate(${vw / 2 + cam.sx}px,${vh / 2 + cam.sy}px) rotateX(${cam.tilt}deg) rotateZ(${cam.rot}deg) scale(${cam.zoom}) translate(${-cam.cx}px,${-cam.cy}px)`;
   ov.style.setProperty('--sw', 1 / cam.zoom);
   ov.querySelectorAll('[data-k]').forEach(e => {
     e.setAttribute('transform', `translate(${e.dataset.x},${e.dataset.y}) rotate(${-cam.rot}) scale(${1 / cam.zoom})`);
   });
-  placeAir();
+  placeAir(); drawBars();
 }
 /* ---------------- aircraft (HTML in the 3D scene) ---------------- */
-let EXAG = 20, follow = false, slow = false, curP = 0;
+let bars = true, EXAG = 20, follow = false, slow = false, curP = 0;
 const AIR = {x: 0, y: 0, h: 0, a: 0, roll: 0, pitch: 0, size: 1};   // map px, map px, metres above ground, degrees
 const airH = () => AIR.h * EXAG / DATA.mpp;                          // height in map units
 function placeAir() {   // order: position, heading, pitch (nose up > 0), roll (right wing down > 0)
@@ -305,7 +309,7 @@ function buildFlight() {
   // aircraft: flat symbol (M0) and 3D model (M1)
   FL.plane = mk('g', {id: 'plane'});
   mk('circle', {r: 11, fill: '#e8c27a', 'fill-opacity': .22}, FL.plane); mk('path', {d: 'M0,-9 L5,7 L0,4 L-5,7 Z', fill: '#e8c27a', stroke: '#0a1418', 'stroke-width': 1}, FL.plane);
-  FL.air = $('air'); FL.lastI = 0; FL.v = median(f.spd.filter(v => v > 70)) / 3.6 / DATA.mpp || 1;   // aircraft; typical speed in map px per second
+  buildBars(f); FL.air = $('air'); FL.lastI = 0; FL.v = median(f.spd.filter(v => v > 70)) / 3.6 / DATA.mpp || 1;   // aircraft; typical speed in map px per second
   // both flights, valid on-line segments only (selection scene)
   FL.gSel = mk('g', {}); FL.sel = [];
   DATA.flights.forEach((ff, fi) => { let a = 0; for (let i = 1; i <= ff.n; i++) if (i === ff.n || ff.lid[i] !== ff.lid[a] || ff.ok[i] !== ff.ok[a]) {
@@ -347,12 +351,48 @@ function later(ms, fn) { const my = token; setTimeout(() => { if (my === token) 
 function finished(ms = 1500) { if (auto) later(ms, () => go(scene + 1, true)); }
 function at(v, s) { s = Math.max(0, Math.min(v.length - 1, s)); const i = Math.floor(s), b = v[Math.min(v.length - 1, i + 1)]; return v[i] + (b - v[i]) * (s - i); }
 function mean(v, s, w) { let q = 0; for (let m = -w; m <= w; m++) q += at(v, s + m); return q / (2 * w + 1); }
+/* Height bars (M1): what the aircraft flew stays drawn as vertical bars, from the ground to its height.
+   They are drawn on a canvas with the same projection as the CSS scene: thousands of 3D elements would be too slow */
+const BAR = ['rgba(200,214,211,.38)', 'rgba(159,227,238,.6)', 'rgba(255,90,67,.9)', 'rgba(197,140,245,.95)'];   // no line, fine, above the height limit, cross-track outside (same colours as the charts)
+function buildBars(f) {   // one bar per map pixel along the track
+  const n = Math.floor(FL.cum[f.n - 1]), B = FL.bar = {n, x: new Float32Array(n), y: new Float32Array(n), h: new Float32Array(n), c: new Uint8Array(n), t: new Uint8Array(n), s: new Uint32Array(n)};   // s: where the line of each bar starts
+  for (let k = 0, i = 1, lid = -1; k < n; k++) {
+    while (FL.cum[i] <= k) i++;
+    const s = i - 1 + (k - FL.cum[i - 1]) / (FL.cum[i] - FL.cum[i - 1]), v = f.ralt[i], high = v != null && HLIM && v > HLIM, off = f.xt[i] != null && Math.abs(f.xt[i]) > DATA.thr.cross_track_m;
+    B.s[k] = k && f.lid[i] === lid ? B.s[k - 1] : k; lid = f.lid[i];
+    B.x[k] = at(f.x, s); B.y[k] = at(f.y, s); B.h[k] = at(f.hgt, s);
+    const on = f.lid[i] && f.ok[i];
+    B.c[k] = !on ? 0 : high ? 2 : off ? 3 : 1; B.t[k] = !on ? 0 : off ? 3 : high ? 2 : 1;   // both at once: red bar with a violet top
+  }
+}
+function drawBars() {
+  const cv = $('bars'), on = FL && FL.air && bars && FL.air.style.display !== 'none';
+  cv.style.display = on ? '' : 'none'; if (!on) return;
+  const vw = vp.clientWidth, vh = vp.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(vw * d) || cv.height !== Math.round(vh * d)) { cv.width = Math.round(vw * d); cv.height = Math.round(vh * d); }
+  const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, vw, vh);
+  const R = Math.PI / 180, cr = Math.cos(cam.rot * R), sr = Math.sin(cam.rot * R), ct = Math.cos(cam.tilt * R), st = Math.sin(cam.tilt * R);
+  const z = cam.zoom, u = EXAG / DATA.mpp * z, ox = vw / 2, oy = vh * .45, tx = vw / 2 + cam.sx - ox, ty = vh / 2 + cam.sy - oy;   // perspective 7000px, origin 50% 45%, as in #vp
+  const B = FL.bar, step = Math.max(1, 2 ** Math.round(Math.log2(4 / z))), end = Math.min(B.n, Math.floor(curP * FL.len) + 1);
+  const now = B.s[end - 1], foot = [...BAR, ...BAR].map(() => new Path2D()), top = foot.map(() => new Path2D()); let px = 0, py = 0, pc = -1;
+  for (let k = 0; k < end; k += step) {
+    const X = (B.x[k] - cam.cx) * z, Y = (B.y[k] - cam.cy) * z, a = X * cr - Y * sr, b = X * sr + Y * cr, H = B.h[k] * u;
+    const f0 = 7000 / (7000 - b * st), f1 = 7000 / (7000 - b * st - H * ct);
+    const x0 = ox + (tx + a) * f0, y0 = oy + (ty + b * ct) * f0, x1 = ox + (tx + a) * f1, y1 = oy + (ty + b * ct - H * st) * f1;
+    if ((x0 < -50 && x1 < -50) || (x0 > vw + 50 && x1 > vw + 50) || y1 > vh + 50 || y0 < -50) { pc = -1; continue; }
+    const g = k >= now ? 4 : 0, q = B.c[k] + g, qt = B.t[k] + g; foot[q].moveTo(x0, y0); foot[q].lineTo(x1, y1);
+    if (pc >= 0) { top[qt].moveTo(px, py); top[qt].lineTo(x1, y1); }
+    px = x1; py = y1; pc = q;
+  }
+  foot.forEach((p, q) => { const old = q < 4, flag = q % 4 > 1;   // the line being flown is drawn last and stronger, the earlier ones fainter
+    c.strokeStyle = BAR[q % 4]; c.lineWidth = 1; c.globalAlpha = old ? (flag ? .55 : .16) : flag ? 1 : .6; c.stroke(p); c.lineWidth = old ? 1 : 2.2; c.globalAlpha = old ? (flag ? .9 : .4) : 1; c.stroke(top[q]); });
+}
 /* flight animation: the whole flight in 9 to 26 s, or about 25 times real speed with Slow flight */
 const flyDur = () => slow ? FL.len / FL.v / 25 * 1000 : Math.min(26000, 9000 + fl.n * 1.1);
 let flying = -1;   // token of the flight animation that is running
 function fly(p = 0) { flying = token; run(flyDur, setProgress, () => { flying = -1; finished(1500); }, p); }
 function setSlow(on) { slow = on; $('slow').classList.toggle('on', on); }
-function setExag(v) { EXAG = v; $('exl').textContent = 'height ×' + v; $('expills').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === v)); placeAir(); }
+function setExag(v) { EXAG = v; $('exl').textContent = 'height ×' + v; $('expills').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === v)); render(); }
 /* Follow: the camera stays behind the aircraft */
 let followTok = 0;
 function setFollow(on) {
@@ -374,6 +414,7 @@ function setFollow(on) {
   })(last);
 }
 $('follow').onclick = () => { if (!follow) return setFollow(true); setFollow(false); cam.rot = ((cam.rot + 188) % 360 + 360) % 360 - 188; goCam(fitCam(flightBox(), 40, -8)); };
+$('barb').onclick = () => { bars = !bars; $('barb').classList.toggle('on', bars); render(); };
 $('slow').onclick = () => setSlow(!slow);
 $('expills').querySelectorAll('button').forEach(b => b.onclick = () => setExag(+b.dataset.v));
 setExag(EXAG);
@@ -394,18 +435,21 @@ $('scrub').addEventListener('input', e => { token++; auto = false; setProgress(e
 
 /* ---------------- live flight charts ---------------- */
 let navLid = -1;
+const HLIM = DATA.heights ? DATA.heights.limit : null, CRED = '#ff5a43', CVIO = '#c58cf5', CORA = '#f0a04b';   // height limit (radiometry); above it, cross-track outside, other limits
 function navCard() {
   const T = DATA.navtxt.head, g = k => (T.find(t => t.startsWith(k + ',')) || ',').split(',')[1], ft = v => (v * 0.3048).toFixed(0);
   const row = (k, v, note) => `<span class="k">${k.padEnd(15)}</span>${String(v).padStart(4)}  <i>${note}</i>\n`;
-  return `<div class="sub">TestSurveyNav.csv (the survey file)</div><div class="navcard"><pre>${row('UTMZone', g('UTMZone'), 'zone 48 north')}${row('RadarHeight', g('RadarHeight'), 'ft = ' + ft(g('RadarHeight')) + ' m')}${row('RadarMin', g('RadarMin'), 'ft = ' + ft(g('RadarMin')) + ' m')}${row('RadarMax', g('RadarMax'), 'ft = ' + ft(g('RadarMax')) + ' m')}${row('CrossTrack', g('CrossTrack'), 'm off the line')}${row('GroundSpeedMin', g('GroundSpeedMin'), 'km/h *')}${row('GroundSpeedMax', g('GroundSpeedMax'), 'km/h *')}<span class="row2" id="navrow"></span></pre></div><div style="font-size:12px;color:#8fa6a4">Green bands are these limits. Amber row: the planned line being flown. * The file calls the speed limits placeholders; the QC applies them anyway.</div>`;
+  return `<div class="sub">TestSurveyNav.csv (the survey file)</div><div class="navcard"><pre>${row('UTMZone', g('UTMZone'), 'zone 48 north')}${row('RadarHeight', g('RadarHeight'), 'ft = ' + ft(g('RadarHeight')) + ' m')}${row('RadarMin', g('RadarMin'), 'ft = ' + ft(g('RadarMin')) + ' m')}${row('RadarMax', g('RadarMax'), 'ft = ' + ft(g('RadarMax')) + ' m')}${row('CrossTrack', g('CrossTrack'), 'm off the line')}${row('GroundSpeedMin', g('GroundSpeedMin'), 'km/h *')}${row('GroundSpeedMax', g('GroundSpeedMax'), 'km/h *')}<span class="row2" id="navrow"></span></pre></div><div style="font-size:14.5px;line-height:1.45;color:#b3c5c1">Green bands are these limits. Amber row: the planned line being flown. * The file calls the speed limits placeholders; the QC applies them anyway.</div>`;
 }
 const CHARTS = [
-  {key: 'ralt', title: 'Radar height', unit: 'm', lo: 0, hi: 200, band: () => [DATA.thr.radar_min_m, DATA.thr.radar_max_m], fmt: v => v.toFixed(0)},
-  {key: 'xt', title: 'Cross-track', unit: 'm', lo: -100, hi: 100, band: () => [-DATA.thr.cross_track_m, DATA.thr.cross_track_m], fmt: v => (v > 0 ? '+' : '') + v.toFixed(0)},
-  {key: 'spd', title: 'Ground speed', unit: 'km/h', lo: 60, hi: 200, band: () => [DATA.thr.speed_min_kmh, DATA.thr.speed_max_kmh], fmt: v => v.toFixed(0)},
+  {key: 'ralt', title: 'Radar height', unit: 'm', lo: 0, hi: 240, band: () => [DATA.thr.radar_min_m, DATA.thr.radar_max_m], out: v => HLIM && v > HLIM ? CRED : CORA, line: HLIM, fmt: v => v.toFixed(0),
+    note: `allowed: ${DATA.thr.radar_min_m.toFixed(0)} to ${DATA.thr.radar_max_m.toFixed(0)} m` + (HLIM ? ` · <span style="color:${CRED}">red: above ${HLIM} m</span>` : '')},
+  {key: 'xt', title: 'Cross-track', unit: 'm', lo: -100, hi: 100, band: () => [-DATA.thr.cross_track_m, DATA.thr.cross_track_m], out: () => CVIO, fmt: v => (v > 0 ? '+' : '') + v.toFixed(0),
+    note: `allowed: ±${DATA.thr.cross_track_m} m · <span style="color:${CVIO}">violet: outside</span>`},
+  {key: 'spd', title: 'Ground speed', unit: 'km/h', lo: 60, hi: 200, band: () => [DATA.thr.speed_min_kmh, DATA.thr.speed_max_kmh], out: () => CORA, fmt: v => v.toFixed(0)},
   {key: 'z', title: 'GPS altitude above sea level', unit: 'm', lo: null, hi: null, band: null, fmt: v => v.toFixed(0)},
   {key: 'm1', key2: 'm2', online: true, title: 'Magnetic field', unit: 'nT', lo: null, hi: null, band: null, fmt: v => v.toFixed(0), note: 'sensor 1 blue, 2 orange. No limit in the file'},
-  {key: 'n1', key2: 'n2', online: true, soft: true, title: 'Sensor noise', unit: 'nT', lo: 0, hi: 0.6, band: () => [0, 0.15], fmt: v => v.toFixed(2), note: 'sensor 1 blue, 2 orange. Usual: up to 0.15 nT'},
+  {key: 'n1', key2: 'n2', online: true, soft: true, title: 'Magnetic sensor noise', unit: 'nT', lo: 0, hi: 0.6, band: () => [0, 0.15], fmt: v => v.toFixed(2), note: 'sensor 1 blue, 2 orange. Usual: up to 0.15 nT'},
 ];
 const SCOL = ['#9fe3ee', '#f2b66d'], SDIM = ['rgba(160,185,182,.38)', 'rgba(205,170,120,.40)'];
 let CH = [];
@@ -442,14 +486,16 @@ function drawCharts(i) {
       const a = arr[k - 1], b = arr[k]; if (a == null || b == null) continue;
       if (h.onlyOn && !(f.lid[k] && f.ok[k])) continue;
       const out = h.band && (b < h.band[0] || b > h.band[1]);
-      g.strokeStyle = out ? '#e2725b' : SCOL[si]; g.beginPath(); g.moveTo(h.X(k - 1), h.Y(a)); g.lineTo(h.X(k), h.Y(b)); g.stroke(); } });
+      g.strokeStyle = out ? (h.c.out ? h.c.out(b) : CRED) : SCOL[si]; g.beginPath(); g.moveTo(h.X(k - 1), h.Y(a)); g.lineTo(h.X(k), h.Y(b)); g.stroke(); } });
     h.last = i;
-    const c = h.ctx; c.clearRect(0, 0, h.cv.width, h.cv.height); c.drawImage(h.base, 0, 0); c.drawImage(h.bright, 0, 0);
+    const c = h.ctx; c.clearRect(0, 0, h.cv.width, h.cv.height); c.drawImage(h.base, 0, 0); c.drawImage(h.bright, 0, 0); if (h.c.line) {   // the height limit, over the curve
+      const y = h.Y(h.c.line); c.strokeStyle = CRED; c.lineWidth = 2.6; c.setLineDash([14, 8]); c.beginPath(); c.moveTo(0, y); c.lineTo(h.cv.width, y); c.stroke(); c.setLineDash([]);
+      c.fillStyle = CRED; c.font = '600 25px "DM Mono",Consolas,monospace'; c.fillText(h.c.line + ' m', 6, y - 9); }
     c.strokeStyle = '#e8c27a'; c.lineWidth = 3; c.beginPath(); c.moveTo(h.X(i), 0); c.lineTo(h.X(i), h.cv.height); c.stroke();
     const vs = h.ser.map(a => a[i]), onl = f.lid[i] && f.ok[i];
-    if (vs[0] == null || (h.onlyOn && !onl)) { h.valEl.textContent = h.onlyOn ? 'off line' : '-'; h.valEl.className = ''; }
+    if (vs[0] == null || (h.onlyOn && !onl)) { h.valEl.textContent = h.onlyOn ? 'off line' : '-'; h.valEl.className = ''; h.valEl.style.color = ''; }
     else { const out = h.band && vs.some(v => v != null && (v < h.band[0] || v > h.band[1]));
-      h.valEl.textContent = vs.filter(v => v != null).map(v => h.c.fmt(v)).join(' / ') + ' ' + h.c.unit + (h.band ? (out ? (h.c.soft ? '  high' : '  OUTSIDE') : '  ok') : ''); h.valEl.className = out ? 'out' : ''; }
+      h.valEl.textContent = vs.filter(v => v != null).map(v => h.c.fmt(v)).join(' / ') + ' ' + h.c.unit + (h.band ? (out ? (h.c.soft ? '  high' : '  OUTSIDE') : '  ok') : ''); h.valEl.className = out ? 'out' : ''; h.valEl.style.color = out && h.c.out ? h.c.out(vs[0]) : ''; }
   });
 }
 
@@ -488,7 +534,7 @@ let builtFor = null; function buildFlightIfNeeded() { if (builtFor !== fl) { bui
 const fmtN = v => v.toLocaleString('en');
 
 function s0() {
-  panel('__CAMPAIGN_UP__ · WORKFLOW', 'Processing workflow', ['Follows the data from the raw aircraft files to the final magnetic map.', 'Modules: M0 preparation, M1 quality control, M2 magnetic corrections' + (DATA.m4 ? ', M4 gridding and products.' : '.'), 'Each step shows the settings it uses.']);
+  panel('__CAMPAIGN_UP__ · WORKFLOW', 'Airborne magnetic survey: an example of the processing workflow', ['This page is a visualization of the workflow, step by step, with a real survey as the example: __CAMPAIGN__.', 'The magnetic survey was flown with <b>two GEM GSMP&#8209;35 potassium magnetometers</b>, one on each wingtip of the aircraft D-MTUC.', 'The steps follow the data from the raw aircraft files to the final magnetic map.', 'Modules: M0 preparation, M1 quality control, M2 magnetic corrections' + (DATA.m4 ? ', M4 gridding and products.' : '.'), 'Each step shows the settings it uses.']);
   ctrl({}); vis({out: 1}); showStage(6, .55); $('legend').style.display = 'none';
   $('box').innerHTML = `<div class="sub">Campaign</div><div class="big" style="font-size:30px">__CAMPAIGN__</div>`;
   goCam(fitCam(campBox(), 38, -6)); finished(5200);
@@ -517,31 +563,29 @@ function sGrid() {
   FL.svEl.forEach(e => { e.a.style.opacity = 1; if (e.b) e.b.style.opacity = 0; }); goCam(fitCam(campBox(), 36, -6), 1800);
   run(5000, p => { const k = p * FL.svEl.length; FL.svEl.forEach((e, i) => { if (e.b) e.b.style.opacity = i < k ? 1 : 0; }); }, () => finished(3000));
 }
-function mergeScheme() {
-  const f = fl; let i0 = f.lid.findIndex((v, i) => i > f.n * .4 && v && f.ok[i] && f.sk[i] != null); if (i0 < 0) i0 = Math.floor(f.n / 2);
-  const rows = [0, 1, 2].map(r => i0 + r), pick = i => `<tr><td>${f.t[i].toFixed(1)}</td><td>${f.z[i]}</td><td>${f.m1[i]}</td><td>${f.m2[i]}</td><td>${f.sk[i]}</td><td>${f.lid[i]}</td></tr>`;
-  const el = $('bl'); el.style.display = 'block';
-  el.innerHTML = `<div class="ms"><div class="ms-h">Folder <b>${f.date}</b>: the files of flight <b>${f.id}</b></div><div class="ms-r">
-    <div class="ms-col"><div class="ms-b" style="--d:0"><b>MAG${f.id}</b><small>Mag1, Mag2, Ralt, attitude, Wayp<br>~10 Hz · clock M1clk</small></div>
-      <div class="ms-b" style="--d:1"><b>GGA${f.id}</b><small>differential GPS position<br>~10 Hz · clock M3clk</small></div>
-      <div class="ms-b" style="--d:2"><b>SPC${f.id}</b><small>spectrometer K, U, Th<br>~1 Hz · clock M2clk</small></div></div>
-    <div class="ms-ar" style="--d:3">&rarr;</div>
-    <div class="ms-b ms-m" style="--d:3"><b>merge_asof</b><small>time axis: the GGA clock<br>MAG: nearest sample, within 0.2 s<br>SPC: nearest, within 1.5 s</small></div>
-    <div class="ms-ar" style="--d:4">&rarr;</div>
-    <div class="ms-t" style="--d:4"><b>flight_${f.id}_prepared.parquet</b><table><tr><th style="color:#5ec2d6">M3clk</th><th style="color:#5ec2d6">Zgps</th><th style="color:#e8c27a">Mag1</th><th style="color:#e8c27a">Mag2</th><th style="color:#9bd36f">Sk</th><th style="color:#e8c27a">line_id</th></tr>${rows.map(pick).join('')}<tr><td colspan="6" style="text-align:center;color:#7f9a97">... one row per GGA sample</td></tr></table></div></div>
-    <div class="ms-n" style="--d:5">Every row is one GGA time. The base station file (Tagesgang, UTC time) is joined later, in M2 step 3.</div></div>`;
-  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelector('.ms').classList.add('go')));
+function mergeScheme() {   // the three files of the flight and some real rows of the merged table, coloured by file
+  const f = fl, el = $('bl'), dec = [1, 5, 5, 1, 1, 0, 0, 0, 0], src = i => i < 3 ? 'g' : i < 6 ? 'm' : 's';
+  const file = (k, name, what, rate, d) => `<div class="ms-b ${k}" style="--d:${d}"><b>${name}${f.id}</b><small>${what}<br><i>${rate}</i></small></div>`;
+  el.style.display = 'block';
+  el.innerHTML = `<div class="ms"><div class="ms-h">The files of flight <b>${f.id}</b> (${f.date})</div>
+    <div class="ms-r">${file('g', 'GGA', 'GPS position', '10 per second', 0)}${file('m', 'MAG', 'Magnetometers, radar height', '10 per second', 1)}${file('s', 'SPC', 'Spectrometer: K, U, Th', '1 per second', 2)}</div>
+    <div class="ms-ar" style="--d:3">&darr; <span>joined by time: each GPS time takes the nearest reading of MAG and SPC</span></div>
+    <div class="ms-t" style="--d:4"><table><tr>${['time, s', 'latitude', 'longitude', 'Mag 1, nT', 'Mag 2, nT', 'radar, m', 'K', 'U', 'Th'].map((h, i) => `<th class="${src(i)}">${h}</th>`).join('')}</tr>
+      ${f.merge.map(q => '<tr>' + q.map((v, i) => `<td class="${src(i)}">${v.toFixed(dec[i])}</td>`).join('') + '</tr>').join('')}</table></div>
+    <div class="ms-n" style="--d:5">One row per GPS time. The spectrometer is slower, so its values (counts) repeat in about 10 rows.</div></div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelector('.ms')?.classList.add('go')));
 }
 function s1() {
-  panel('M0 · STEP 1', 'Flight track', ['GPS track of flight ' + fl.id + ' (' + fl.date + '): ' + fmtN(fl.n * 5) + ' samples at 10 per second.', 'M0 reads the files of the day and merges them into one table.', 'The clocks of the files decide the match, never the GPS position.', 'Move the aircraft with the slider below.']);
+  panel('M0 · STEP 1', 'Flight track', ['Example of one flight: ' + fl.id + ' (' + fl.date + '), ' + fmtN(fl.n * 5) + ' GPS samples at 10 per second.', `Three files are used for each flight: <b>MAG${fl.id}</b> (magnetometers and radar height), <b>GGA${fl.id}</b> (GPS position) and <b>SPC${fl.id}</b> (spectrometer).`, 'M0 joins them by their clocks, not by GPS position.', 'Move the aircraft with the slider below.']);
   ctrl({flights: 1}); vis({full: 1, plane: 1}); $('scrubwrap').style.display = 'flex'; $('box').innerHTML = ''; mergeScheme();
   setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => fly());
 }
 function s5() {
-  panel('M1', 'Quality control', ['M1 checks how the aircraft flew against the limits in TestSurveyNav.csv: height, cross-track and speed. Red means outside.', 'The magnetic channels of both sensors (field and noise) are shown for information.', 'It does not change the data.']);
+  panel('M1', 'Quality control', ['M1 checks how the aircraft flew against the limits in TestSurveyNav.csv: height, cross-track and speed.', `Bars on the map: ${HLIM ? `<b style="color:${CRED}">red</b> where the radar height is above ${HLIM} m, ` : ''}<b style="color:${CVIO}">violet</b> where the cross-track is outside ±${DATA.thr.cross_track_m} m. Both at once: red with a violet top.`, 'The magnetic channels (field and noise) are for information. M1 does not change the data.']);
   ctrl({flights: 1}); vis({full: 1, air: 1, plan: 1}); $('scrubwrap').style.display = 'flex'; reserveR = Math.min(vp.clientWidth * .36, 580) + 40; buildCharts(); $('charts').style.display = 'flex';
   params([['qc.max_outside_pct', DATA.cfg.qc + ' %'], ['rule', 'a metric passes if at most this share of points is outside']]);
   $('box').innerHTML = navCard();
+  setSlow(!auto);   // slow by default; Play all keeps the fast flight (slow takes about 5 minutes)
   setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => fly());
 }
 /* M1: height maps of the whole campaign */
@@ -558,9 +602,9 @@ function setHeight(i) {
   $('lglo').textContent = m(P.lo); $('lgmid').textContent = i === 1 ? HM.limit + ' m' : m((P.lo + P.hi) / 2); $('lghi').textContent = (i === 2 ? '+' : '') + m(P.hi);
   $('box').innerHTML = [
     `<div class="sub">Flying height</div><div>Altitude of the aircraft above sea level (differential GPS). It follows the terrain, so it is high over the hills and low in the valleys.</div>`,
-    `<div class="sub">Ground clearance</div><div><span class="big" style="color:${HM.red}">${HM.pct.toFixed(1)} %</span> of the points are above ${HM.limit} m.</div><div style="margin-top:6px">Distance from the aircraft to the ground (radar), median ${m(HM.clear.p50)}. The farther the ground, the weaker the signal.</div>
-     <div style="margin-top:6px;color:#8fa6a4">${HM.limit} m is the height limit for radiometry, for information only. The quality control uses a narrower band: ${Math.round(DATA.thr.radar_min_m)} to ${Math.round(DATA.thr.radar_max_m)} m.</div>`,
-    `<div class="sub">Difference at the crossings</div><div>Altitude of the line minus altitude of the tie line at ${fmtN(HM.ncross)} crossings. Half of them differ by more than ${m(HM.med)}.</div><div style="margin-top:6px;color:#8fa6a4">The magnetic field changes with height, so part of the mismatch between a line and a tie line comes from here.</div>`][i];
+    `<div class="sub">Ground clearance</div><div><span class="big" style="color:${HM.red}">${HM.pct.toFixed(1)} %</span> of the points are above ${HM.limit} m.</div><div style="margin-top:10px">Distance from the aircraft to the ground (radar), median ${m(HM.clear.p50)}. The farther the ground, the weaker the signal.</div>
+     <div class="note">${HM.limit} m is the height limit for radiometry, for information only. The quality control uses a narrower band: ${Math.round(DATA.thr.radar_min_m)} to ${Math.round(DATA.thr.radar_max_m)} m.</div>`,
+    `<div class="sub">Difference at the crossings</div><div>Altitude of the line minus altitude of the tie line at ${fmtN(HM.ncross)} crossings. Half of them differ by more than ${m(HM.med)}.</div><div class="note">The magnetic field changes with height, so part of the mismatch between a line and a tie line comes from here.</div>`][i];
 }
 function sHeight() {
   panel('M1', 'Height maps', ['The whole campaign: selected lines, valid points only.', 'Three maps: how high the aircraft flew, how far it was from the ground, and how well the lines agree in height where they cross.']);
@@ -765,7 +809,7 @@ function setProd(i) {
   for (let x = 0; x < 300; x++) { c.fillStyle = turboCss(x / 299); c.fillRect(x, 0, 1, 12); }
   $('legend').style.display = 'block'; $('lgt').textContent = `M4: ${P.name} · ${P.unit}`;
   $('lglo').textContent = f(P.lo); $('lghi').textContent = f(P.hi); $('lgmid').textContent = f((P.lo + P.hi) / 2);
-  $('box').innerHTML = `<div class="sub">${P.name}</div><div>${P.what}</div><div style="margin-top:6px;color:#8fa6a4">${P.read}</div>`;
+  $('box').innerHTML = `<div class="sub">${P.name}</div><div>${P.what}</div><div class="note">${P.read}</div>`;
 }
 function s8() {
   const M = DATA.m4, G = M.info;

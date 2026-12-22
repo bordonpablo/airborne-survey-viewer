@@ -439,6 +439,24 @@ def aircraft_motion(d, ralt_m, spd_kmh):
     return h, angle("Roll", 1, 35), angle("Pitch", -1, 20)
 
 
+def merge_sample(fid, date):
+    """Cuatro filas seguidas (10 Hz) del archivo unido de M0, para la tarjeta de la escena 2.
+
+    Se eligen sobre una línea y donde cambia la lectura del espectrómetro (1 Hz) entre la 2.ª y la 3.ª fila.
+    """
+    from src.m00_preparation.read_survey_nav import RALT_TO_M
+    cols = ["M3clk", "Xdgps", "Ydgps", "Mag1", "Mag2", "Ralt", "Sk", "Su", "Sth"]
+    d = pd.read_parquet(RUN / f"m00_preparation/step_1_prepare/{date}/flight_{fid}_prepared.parquet", columns=cols + ["M1clk", "M2clk", "line_valid"])
+    t0 = float(d.M3clk.iloc[0]); full = np.isfinite(d[cols + ["M1clk", "M2clk"]].astype(float)).all(axis=1).to_numpy() & d.line_valid.fillna(False).to_numpy(bool)
+    clk, m1, m2, spc = d.M3clk.to_numpy(float), d.M1clk.to_numpy(float), d.M2clk.to_numpy(float), d[["Sk", "Su", "Sth"]].to_numpy(float)
+    for i in range(int(len(d) * .4), len(d) - 4):
+        if (full[i:i + 4].all() and (np.abs(np.diff(clk[i:i + 4]) - 100) < 20).all() and (np.diff(m1[i:i + 4]) > 0).all()
+                and m2[i] == m2[i + 1] != m2[i + 2] == m2[i + 3] and (spc[i + 1] != spc[i + 2]).all()):
+            return [[round((v.M3clk - t0) / 1000, 1), round(v.Ydgps, 5), round(v.Xdgps, 5), round(v.Mag1, 1), round(v.Mag2, 1),
+                     round(v.Ralt * RALT_TO_M), int(v.Sk), int(v.Su), int(v.Sth)] for v in d.iloc[i:i + 4].itertuples()]
+    return []
+
+
 def flight_data(fid, origin, nav):
     sel = pd.read_csv(RUN / "m00_preparation/step_4_line_selection/line_selection.csv", dtype={"flight_id": str})
     sel = sel[sel.flight_id == fid]
@@ -491,7 +509,7 @@ def flight_data(fid, origin, nav):
                           ralt=None if q is None else float(q.ralt_mean_m),
                           xt=None if q is None else float(q.cross_track_max_m),
                           speed=None if q is None else float(q.speed_mean_kmh)))
-    return dict(id=fid, date=date, n=len(d),
+    return dict(id=fid, date=date, n=len(d), merge=merge_sample(fid, date),
                 x=[round(float(v - origin[0]), 1) for v in x], y=[round(float(v - origin[1]), 1) for v in y],
                 z=[int(v) if np.isfinite(v) else 0 for v in d.Zgps.values], lid=lid.tolist(), ok=ok.tolist(),
                 ralt=[round(float(v), 1) if np.isfinite(v) else None for v in d.ralt_m.values],
