@@ -31,7 +31,7 @@ tilt; one button each, with its own real-value scale). Scene 11 appears only if 
 `#11,p=3` opens scene 11 on the fourth product, `#8,p=1` scene 8 on the ground clearance.
 
 The "Settings used" card shows the parameters of the run, read from the run's `config.yaml` at build time.
-Speed selector (0.25x to 2x) at the bottom left.
+Speed selector (0.25x to 2x, 0.5x by default, 2x in scene 7) at the bottom left.
 
 Scene 2 shows the aircraft as a flat symbol. In scene 7 (quality control) it flies at its radar height above a flat ground, with a shadow and a
 vertical line below it. The height is exaggerated (x20 by default; x1, x10, x20, x40). Roll and pitch are the ones
@@ -41,7 +41,7 @@ and the QC charts keep the original radar height.
 *Height bars* leaves the flown height drawn as vertical bars: red above `radiometry.max_altitude_m`
 (160 m), violet where the cross-track is outside its limit, red with a violet top for both, blue otherwise, grey off the
 lines. The charts use the same colours; orange there is outside the band of the survey file but not above 160 m.
-*Slow flight* (on by default in scene 7, except in *Play all*) plays at about 25 times real speed (the normal playback shows the whole flight in up to 26 s).
+*Slow flight* (on by default in scene 7, except in *Play all*) plays at about 25 times real speed (the normal playback shows the whole flight in up to 26 s), both with the speed at 1x.
 *Follow* puts the camera behind the aircraft and turns on Slow flight; drag the map to release it, scroll to zoom.
 
 The height maps use the same points as `height_map.png` of airborne-survey-explorer (M1). In the ground clearance map,

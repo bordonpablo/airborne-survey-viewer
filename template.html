@@ -136,11 +136,11 @@ h1{font:400 clamp(28px,3.2vw,43px)/1.06 Georgia,"Times New Roman",serif;margin:0
 </div>
 <div id="charts"></div>
 <div id="bl"></div>
-<div id="flybar"><button class="btn sm" id="follow" title="The camera follows the aircraft. Drag the map to release it">Follow</button><button class="btn sm" id="slow" title="Fly at about 25 times real speed">Slow flight</button><button class="btn sm on" id="barb" title="Leave the height of the flight drawn behind the aircraft">Height bars</button><span id="exl"></span><span class="pills" id="expills"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="20">×20</button><button data-v="40">×40</button></span></div>
+<div id="flybar"><button class="btn sm" id="follow" title="The camera follows the aircraft. Drag the map to release it">Follow</button><button class="btn sm" id="slow" title="Fly at about 25 times real speed (with Speed at 1x)">Slow flight</button><button class="btn sm on" id="barb" title="Leave the height of the flight drawn behind the aircraft">Height bars</button><span id="exl"></span><span class="pills" id="expills"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="20">×20</button><button data-v="40">×40</button></span></div>
 <div id="scrubwrap"><input type="range" id="scrub" min="0" max="1000" value="0"><span id="readout"></span></div>
 <div id="legend"><div class="t" id="lgt"></div><canvas id="lgc" width="300" height="12"></canvas><div class="lb"><span id="lglo"></span><span id="lgmid">0</span><span id="lghi"></span></div></div>
 <div id="bottom"><span>Drag to move</span><span>Scroll to zoom</span><span>Right-drag to rotate and tilt</span><span>Arrow keys to change step</span></div>
-<div id="speed">Speed <span class="pills" id="spills"><button data-v="0.25">0.25x</button><button data-v="0.5">0.5x</button><button data-v="1" class="on">1x</button><button data-v="2">2x</button></span></div>
+<div id="speed">Speed <span class="pills" id="spills"><button data-v="0.25">0.25x</button><button data-v="0.5" class="on">0.5x</button><button data-v="1">1x</button><button data-v="2">2x</button></span></div>
 <div id="attrib">Imagery: <a href="https://cloudless.eox.at" target="_blank" rel="noopener" style="color:inherit">Sentinel-2 cloudless 2016 by EOX</a> (CC BY 4.0), contains modified Copernicus Sentinel data</div>
 <script>
 /*DATA*/
@@ -149,7 +149,7 @@ const vp = $('vp'), world = $('world'), ov = $('ov');
 const W = DATA.w, H = DATA.h, CELL = DATA.cell, NS = 'http://www.w3.org/2000/svg';
 const PAL = ['#5ec2d6','#e8c27a','#9bd36f','#e2725b','#b48ee0','#f0a1c4','#7fb0ff','#e0e07a','#6fd1b3','#f29a55','#c0c8d0','#8fd0f0'];
 let fl = DATA.flights[0], FI = 0, scene = 0, auto = false, token = 0, stageIdx = 6, stacked = false;
-let reserveR = 0, SPD = 1;
+let reserveR = 0, SPD = .5;   // same as the button marked in #spills
 const cam = {cx: W / 2, cy: H / 2, zoom: .5, tilt: 0, rot: 0, sx: 0, sy: 0};
 
 /* ---------------- camera ---------------- */
@@ -522,10 +522,12 @@ function ctrl(opts) {
   $('play').onclick = () => { auto = !auto; if (auto) go(scene >= LAST ? 1 : (scene === 0 ? 1 : scene), true); else { token++; ctrl(opts); } };
   const fp = $('fpills'); if (fp) fp.querySelectorAll('button').forEach(b => b.onclick = () => { FI = +b.dataset.f; fl = DATA.flights[FI]; go(scene); });
 }
+let spdBack = null;   // speed to return to when leaving M1, which has its own
+function setSpd(v) { SPD = v; $('spills').querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); }
 function go(n, keepAuto) {
   n = Math.max(0, Math.min(LAST, n)); if (n === LAST && scene === LAST && keepAuto) return;
   if (!keepAuto && n !== scene) auto = auto && false;
-  setFollow(false); setSlow(false); token++; scene = n; reserveR = 0; $('bl').style.display = 'none'; $('bl').innerHTML = ''; $('charts').style.display = 'none'; $('scrubwrap').style.display = 'none'; $('legend').style.display = 'none'; showStage(-1);
+  setFollow(false); setSlow(false); if (spdBack !== null) { setSpd(spdBack); spdBack = null; } token++; scene = n; reserveR = 0; $('bl').style.display = 'none'; $('bl').innerHTML = ''; $('charts').style.display = 'none'; $('scrubwrap').style.display = 'none'; $('legend').style.display = 'none'; showStage(-1);
   stacked = false; $('base').style.opacity = 1; [...stageEls, {im: filledEl, lb: {style: {}}}, {im: clipEl, lb: {style: {}}}].forEach(e => { e.im.style.transform = ''; e.lb.style.opacity = 0; });
   pills(); $('box').innerHTML = ''; buildFlightIfNeeded();
   params(); SC[n]();
@@ -585,7 +587,7 @@ function s5() {
   ctrl({flights: 1}); vis({full: 1, air: 1, plan: 1}); $('scrubwrap').style.display = 'flex'; reserveR = Math.min(vp.clientWidth * .36, 580) + 40; buildCharts(); $('charts').style.display = 'flex';
   params([['qc.max_outside_pct', DATA.cfg.qc + ' %'], ['rule', 'a metric passes if at most this share of points is outside']]);
   $('box').innerHTML = navCard();
-  setSlow(!auto);   // slow by default; Play all keeps the fast flight (slow takes about 5 minutes)
+  if (!auto) { setSlow(true); spdBack = SPD; setSpd(2); }   // slow flight at 2x (about 50 times real speed); Play all keeps the fast flight
   setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => fly());
 }
 /* M1: height maps of the whole campaign */
@@ -836,7 +838,7 @@ function stack(on) {
   } else { $('base').style.opacity = 1; stageEls.forEach(e => { e.im.style.transform = ''; e.lb.style.opacity = 0; }); showStage(6); setFill(0); goCam(fitCam(b, 28, -8), 1800); }
 }
 $('spills').querySelectorAll('button').forEach(b => b.onclick = () => {
-  SPD = +b.dataset.v; $('spills').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  setSpd(+b.dataset.v);
   if (SC[scene] !== s1 && SC[scene] !== s5) go(scene, true);   // the flight animation changes speed live; the other scenes restart at the new speed
 });
 addEventListener('keydown', e => { if (e.key === 'ArrowRight') { auto = false; go(scene + 1); } if (e.key === 'ArrowLeft') { auto = false; go(scene - 1); } });
