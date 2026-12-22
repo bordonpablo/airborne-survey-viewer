@@ -237,11 +237,15 @@ const clipEl = {style: {}};   // (the clipping is done with clip-path on filledE
 const prodEls = (DATA.m4 ? DATA.m4.products : []).map(p => {
   const im = document.createElement('img'); im.className = 'stage'; im.src = p.src; im.style.width = DATA.filled.w + 'px'; im.style.height = DATA.filled.h + 'px';
   im.style.left = DATA.filled.x0 + 'px'; im.style.top = DATA.filled.y0 + 'px'; $('stages').appendChild(im); return im; });
+/* M1 height maps: flying height, ground clearance, difference at the crossings */
+const HM = DATA.heights, hmEls = (HM ? [HM.flying, HM.clear, HM.cross] : []).map(p => {
+  const im = document.createElement('img'); im.className = 'stage'; im.src = p.src;
+  im.style.width = HM.w + 'px'; im.style.height = HM.h + 'px'; im.style.left = HM.x0 + 'px'; im.style.top = HM.y0 + 'px'; $('stages').appendChild(im); return im; });
 function applyScale() { stageEls.forEach((e, i) => { e.im.src = vOf(i).src_abs; }); filledEl.src = DATA.filled.src_abs; }
 function showStage(k, op = 1) {
   filledEl.style.opacity = 0; clipEl.style.opacity = 0; diffEl.style.opacity = 0; DIFF = false;
   stageEls.forEach((e, i) => { e.im.style.opacity = (k === i) ? op : 0; });
-  prodEls.forEach(e => { e.style.opacity = 0; });
+  [...prodEls, ...hmEls].forEach(e => { e.style.opacity = 0; });
   if (k !== null && k !== undefined && k >= 0) legend(k); else $('legend').style.display = 'none';
 }
 function divCss(t) {   // RdBu_r colormap (anchors)
@@ -451,6 +455,7 @@ function drawCharts(i) {
 
 /* ---------------- scenes ---------------- */
 const NAMES = ['M0: survey plan', 'M0 step 1: flight track', 'M0 step 1: line numbers', 'M0 step 1: trim', 'M0 step 4: line selection (example)', 'M0: lines flown', 'M1: quality control', 'M2: corrections', 'M2: final anomaly'];
+if (HM) NAMES.splice(7, 0, 'M1: height maps');
 if (DATA.m4) NAMES.push('M4: gridding and products');
 const SC = [];   // filled after the scenes are defined
 let LAST = 9;
@@ -538,6 +543,33 @@ function s5() {
   params([['qc.max_outside_pct', DATA.cfg.qc + ' %'], ['rule', 'a metric passes if at most this share of points is outside']]);
   $('box').innerHTML = navCard();
   setProgress(0); goCam(fitCam(flightBox(), 40, -8)); later(1200, () => fly());
+}
+/* M1: height maps of the whole campaign */
+function setHeight(i) {
+  const c = $('lgc').getContext('2d'), P = [HM.flying, HM.clear, HM.cross][i], m = v => Math.round(v).toLocaleString('en') + ' m';
+  hmEls.forEach((e, k) => { e.style.opacity = k === i ? 1 : 0; $('hm' + k).classList.toggle('on', k === i); });
+  c.clearRect(0, 0, 300, 12);
+  if (i === 1) {   // left half: up to the limit; right half: above it
+    const g = c.createLinearGradient(0, 0, 150, 0); HM.calm.forEach((q, k) => g.addColorStop(k / (HM.calm.length - 1), q));
+    c.fillStyle = g; c.fillRect(0, 0, 150, 12); c.fillStyle = HM.red; c.fillRect(150, 0, 150, 12);
+  } else for (let x = 0; x < 300; x++) { c.fillStyle = i ? divCss(x / 299) : turboCss(x / 299); c.fillRect(x, 0, 1, 12); }
+  $('legend').style.display = 'block';
+  $('lgt').textContent = ['M1: flying height above sea level', 'M1: clearance · red: over ' + HM.limit + ' m', 'M1: line minus tie line'][i];
+  $('lglo').textContent = m(P.lo); $('lgmid').textContent = i === 1 ? HM.limit + ' m' : m((P.lo + P.hi) / 2); $('lghi').textContent = (i === 2 ? '+' : '') + m(P.hi);
+  $('box').innerHTML = [
+    `<div class="sub">Flying height</div><div>Altitude of the aircraft above sea level (differential GPS). It follows the terrain, so it is high over the hills and low in the valleys.</div>`,
+    `<div class="sub">Ground clearance</div><div><span class="big" style="color:${HM.red}">${HM.pct.toFixed(1)} %</span> of the points are above ${HM.limit} m.</div><div style="margin-top:6px">Distance from the aircraft to the ground (radar), median ${m(HM.clear.p50)}. The farther the ground, the weaker the signal.</div>
+     <div style="margin-top:6px;color:#8fa6a4">${HM.limit} m is the height limit for radiometry, for information only. The quality control uses a narrower band: ${Math.round(DATA.thr.radar_min_m)} to ${Math.round(DATA.thr.radar_max_m)} m.</div>`,
+    `<div class="sub">Difference at the crossings</div><div>Altitude of the line minus altitude of the tie line at ${fmtN(HM.ncross)} crossings. Half of them differ by more than ${m(HM.med)}.</div><div style="margin-top:6px;color:#8fa6a4">The magnetic field changes with height, so part of the mismatch between a line and a tie line comes from here.</div>`][i];
+}
+function sHeight() {
+  panel('M1', 'Height maps', ['The whole campaign: selected lines, valid points only.', 'Three maps: how high the aircraft flew, how far it was from the ground, and how well the lines agree in height where they cross.']);
+  params([['radiometry.max_altitude_m', HM.limit]]);
+  ctrl({extra: ['Flying height', 'Ground clearance', 'Crossings'].map((t, i) => `<button class="btn" id="hm${i}">${t}</button>`).join('')});
+  vis({}); showStage(-1); goCam(fitCam([HM.x0, HM.y0, HM.x0 + HM.w, HM.y0 + HM.h], 28, -8, .97), 1800);
+  hmEls.forEach((e, i) => { $('hm' + i).onclick = () => { auto = false; token++; setHeight(i); }; });
+  if (window.__prod != null) { setHeight(Math.min(2, window.__prod)); window.__prod = null; return; }
+  setHeight(0); later(6000, () => setHeight(1)); later(13000, () => setHeight(2)); finished(19000);
 }
 function s2() {
   panel('M0 · STEP 1', 'Line numbers', ['The navigation system writes the line number in the field <b>Wayp</b>.', 'M0 turns it into <b>line_id</b> and adds <b>flight_id</b> from the file name.', 'A segment is identified by (flight_id, line_id).', 'Grey: transit or turn, no line number.']);
@@ -766,8 +798,8 @@ $('spills').querySelectorAll('button').forEach(b => b.onclick = () => {
 addEventListener('keydown', e => { if (e.key === 'ArrowRight') { auto = false; go(scene + 1); } if (e.key === 'ArrowLeft') { auto = false; go(scene - 1); } });
 addEventListener('resize', render);
 if (location.hash.includes('sens2')) { SENS = 1; applyScale(); }
-SC.push(s0, sPlan, s1, s2, s3, s4, sGrid, s5, s6, s7); if (DATA.m4) SC.push(s8); LAST = SC.length - 1;
-{ const pm = location.hash.match(/p=(\d)/); if (pm && DATA.m4) window.__prod = +pm[1]; }
+SC.push(s0, sPlan, s1, s2, s3, s4, sGrid, s5, ...(HM ? [sHeight] : []), s6, s7); if (DATA.m4) SC.push(s8); LAST = SC.length - 1;
+{ const pm = location.hash.match(/p=(\d)/); if (pm) window.__prod = +pm[1]; }
 go(Math.max(0, Math.min(LAST, parseInt(location.hash.slice(1)) || 0)));
 /* debug: #3,c=cx,cy,zoom,tilt,rot sets the camera */
 const dbg = location.hash.match(/c=([-\d.,]+)/); if (dbg) { const v = dbg[1].split(',').map(Number); token++; setCam({cx: v[0], cy: v[1], zoom: v[2], tilt: v[3], rot: v[4], sx: 260, sy: 0}); }

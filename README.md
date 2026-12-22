@@ -22,11 +22,13 @@ This repository only visualises its results.
 0 Intro · 1 M0 survey plan (all planned lines and the survey outline from `TestSurveyNav.csv`) ·
 2 M0 flight track · 3 M0 line numbers · 4 M0 trim · 5 M0 line selection (repeated lines compared) ·
 6 M0 result: lines flown · 7 M1 quality control (live charts of height, cross-track, speed, GPS altitude,
-magnetic field and noise of both sensors) · 8 M2 corrections (one map per step) ·
-9 M2 final anomaly (fill, clip, stack) ·
-10 M4 gridding and products (gridded anomaly, RTP, analytic signal, horizontal gradient, vertical derivative,
-tilt; one button each, with its own real-value scale). Scene 10 appears only if the run has `m04_gridding/`.
-`#10,p=3` opens scene 10 on the fourth product.
+magnetic field and noise of both sensors) ·
+8 M1 height maps of the whole campaign (flying height, ground clearance, height difference at the crossings) ·
+9 M2 corrections (one map per step) ·
+10 M2 final anomaly (fill, clip, stack) ·
+11 M4 gridding and products (gridded anomaly, RTP, analytic signal, horizontal gradient, vertical derivative,
+tilt; one button each, with its own real-value scale). Scene 11 appears only if the run has `m04_gridding/`.
+`#11,p=3` opens scene 11 on the fourth product, `#8,p=1` scene 8 on the ground clearance.
 
 The "Settings used" card shows the parameters of the run, read from the run's `config.yaml` at build time.
 Speed selector (0.25x to 2x) at the bottom left.
@@ -39,9 +41,13 @@ and the QC charts keep the original radar height.
 *Slow flight* plays at about 25 times real speed (the normal playback shows the whole flight in up to 26 s).
 *Follow* puts the camera behind the aircraft and turns on Slow flight; drag the map to release it, scroll to zoom.
 
-URL shortcuts for checking a view: `#7` opens scene 7, `#9,stack` the stacked view,
-`#8,k=7` the corrections scene at tie-line levelling,
-`#9,fill=3` the final scene clipped to the covered area.
+The height maps use the same points as `height_map.png` of airborne-survey-explorer (M1). In the ground clearance map,
+red marks where the radar height is above `radiometry.max_altitude_m` (160 m). That limit is for information only; the
+quality control uses the band of the survey file. Scene 8 appears only if the run has `m01_qc/step_1_scan/height_crossings.csv`.
+
+URL shortcuts for checking a view: `#7` opens scene 7, `#10,stack` the stacked view,
+`#9,k=7` the corrections scene at tie-line levelling,
+`#10,fill=3` the final scene clipped to the covered area.
 Map scale: always real nT, with the range of each step taken from its own values (2nd to 98th percentile).
 The corrections scene shows only the map after each step (no change maps). No median or mean is subtracted.
 Tie-line points outside the area covered by production lines are not drawn in the magnetic maps.

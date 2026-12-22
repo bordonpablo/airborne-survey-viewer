@@ -68,6 +68,8 @@ STAGES = [  # columns for sensor 1 and 2 (None: shared), name, what it does, M2 
     (("Mag_Final", None), "Micro-levelling", "The stripes parallel to the lines are removed. This is the final anomaly.", 8),
 ]
 
+HEIGHT_CALM, HEIGHT_RED = ["#2f6f80", "#8fbdbd", "#eef4ea"], "#ff3524"     # mapa de distancia al suelo: bajo el límite y por encima
+
 
 def merc(lon, lat):
     n = 2 ** Z * 256
@@ -347,6 +349,74 @@ def stage_images(size, origin, poly):
     return out, filled, cov
 
 
+def height_maps(origin, limit_m):
+    """Mapas de altura de toda la campaña (M1): altitud del avión, distancia al suelo y diferencia en los cruces.
+
+    Usa los mismos puntos que height_map.png de airborne-survey-explorer (líneas seleccionadas, puntos válidos, sin
+    cortes del GPS). limit_m: límite informativo de altura (radiometry.max_altitude_m); por encima se pinta de rojo.
+    """
+    fc = RUN / "m01_qc/step_1_scan/height_crossings.csv"
+    if limit_m is None or not fc.exists():
+        print("sin mapas de altura (falta height_crossings.csv o radiometry.max_altitude_m)")
+        return None
+    import matplotlib
+    from matplotlib.colors import LinearSegmentedColormap
+    from PIL import ImageDraw
+    from pyproj import Transformer
+    from src.m01_qc.flying_height import _load_segments
+    sel = pd.read_csv(RUN / "m00_preparation/step_4_line_selection/line_selection.csv", dtype={"flight_id": str})
+    segs = _load_segments(sel[sel.selected], RUN / "m00_preparation/step_1_prepare", Transformer.from_crs("EPSG:4326", EPSG, always_xy=True))
+    p = pd.concat(segs.values(), ignore_index=True)
+    back = Transformer.from_crs(EPSG, "EPSG:4326", always_xy=True)
+
+    def world(e, n):
+        x, y = merc(*back.transform(np.asarray(e), np.asarray(n))); return x - origin[0], y - origin[1]
+    x, y = world(p.e, p.n)
+    m = 12; x0, y0 = int(x.min()) - m, int(y.min()) - m
+    gw, gh = int((x.max() + m - x0) / CELL) + 1, int((y.max() + m - y0) / CELL) + 1
+    cell = ((y - y0) / CELL).astype(int) * gw + ((x - x0) / CELL).astype(int)
+
+    def mean(v):
+        ok = np.isfinite(v); c = np.bincount(cell[ok], minlength=gw * gh); s = np.bincount(cell[ok], v[ok], minlength=gw * gh)
+        return np.where(c > 0, s / np.maximum(c, 1), np.nan).reshape(gh, gw)
+
+    def thick(g):          # engrosa los puntos a 2 celdas (donde se tocan, queda el valor mayor)
+        s = np.stack([np.roll(np.roll(g, i, 0), j, 1) for i in (0, 1) for j in (0, 1)])
+        return np.where(np.isnan(s).all(0), np.nan, np.where(np.isnan(s), -np.inf, s).max(0))
+
+    def png(rgba):
+        buf = io.BytesIO(); Image.fromarray((rgba * 255).astype(np.uint8)).save(buf, "PNG", optimize=True)
+        return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    def paint(g, lo, hi, cmap):
+        rgba = cmap(np.clip((np.nan_to_num(g, nan=lo) - lo) / (hi - lo), 0, 1)); rgba[..., 3] = np.where(np.isnan(g), 0, .95); return rgba
+
+    h = p.h.to_numpy(float); hlo, hhi = np.percentile(h, [2, 98])
+    fly = png(paint(thick(mean(h)), hlo, hhi, turbo))
+    cl = p.clear.to_numpy(float); cl = np.where((cl > 0) & (cl < 1000), cl, np.nan); good = np.isfinite(cl)
+    clo = float(np.nanpercentile(cl, 2)); chi = float(np.nanpercentile(cl, 99.9))
+    rgba = paint(thick(mean(cl)), clo, limit_m, LinearSegmentedColormap.from_list("calm", HEIGHT_CALM))
+    over = np.isfinite(thick(mean(np.where(good & (cl > limit_m), cl, np.nan))))        # rojo si algún punto de la celda supera el límite
+    rgba[over] = (*[int(HEIGHT_RED[i:i + 2], 16) / 255 for i in (1, 3, 5)], 1)
+    pct = 100 * float((cl[good] > limit_m).mean())
+
+    # cruces: un círculo por cruce sobre la traza en gris (imagen con el triple de detalle)
+    c = pd.read_csv(fc); a = c.height_diff_m.to_numpy(float); v = max(float(np.nanpercentile(np.abs(a), 98)), 1.0)
+    cx, cy = world(c.easting, c.northing); k = 3; W_, H_ = int(gw * CELL), int(gh * CELL)
+    im = Image.new("RGBA", (W_ * k, H_ * k)); dr = ImageDraw.Draw(im)
+    tr = thick(mean(np.ones(len(p)))); g = np.zeros((*tr.shape, 4)); g[...] = (.88, .92, .90, 0); g[..., 3] = np.where(np.isnan(tr), 0, .30)
+    im.paste(Image.fromarray((g * 255).astype(np.uint8)).resize(im.size, Image.NEAREST))
+    r = .6 * CAMP["line_spacing_m"] / (40075016.686 * math.cos(math.radians((BBOX[1] + BBOX[3]) / 2)) / (2 ** Z * 256)) * k
+    col = (matplotlib.colormaps["RdBu_r"](np.clip((a + v) / (2 * v), 0, 1)) * 255).astype(int)
+    for i in np.argsort(np.abs(a)):          # los mayores, encima
+        q = ((cx[i] - x0) * k, (cy[i] - y0) * k); dr.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=tuple(col[i]), outline=(10, 20, 24, 255))
+    buf = io.BytesIO(); im.save(buf, "PNG", optimize=True)
+    print(f"mapas de altura: {len(p)} puntos, {pct:.2f} % sobre {limit_m:g} m, {len(a)} cruces")
+    return dict(x0=x0, y0=y0, w=gw * CELL, h=gh * CELL, limit=limit_m, pct=pct, calm=HEIGHT_CALM, red=HEIGHT_RED, n=int(good.sum()), ncross=len(a),
+                med=float(np.median(np.abs(a))), flying=dict(lo=float(hlo), hi=float(hhi), src=fly), clear=dict(lo=clo, hi=chi, p50=float(np.nanmedian(cl)), src=png(rgba)),
+                cross=dict(lo=-v, hi=v, src="data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()))
+
+
 def aircraft_motion(d, ralt_m, spd_kmh):
     """Altura sobre el terreno, alabeo y cabeceo para animar el avión (10 Hz, solo para dibujar).
 
@@ -460,6 +530,7 @@ def main():
     flights = [flight_data(f, origin, nav) for f in a.flights]
     import yaml, re
     c = yaml.safe_load((RUN / "config.yaml").read_text(encoding="utf-8"))
+    heights = height_maps(origin, (c.get("radiometry") or {}).get("max_altitude_m"))
     lag = (RUN / "m02_magnetics/step_01_02_lag/lag_summary.txt").read_text(encoding="utf-8")
     hs = (RUN / "m02_magnetics/step_05_heading/heading_summary.txt").read_text(encoding="utf-8")
     head = {}
@@ -500,7 +571,7 @@ def main():
         lo, la = tr2.transform([n.E_start, n.E_end], [n.N_start, n.N_end]); px, py = merc(lo, la)
         survey.append(dict(id=int(n.line_id), p=[round(float(px[0] - origin[0]), 1), round(float(py[0] - origin[1]), 1), round(float(px[1] - origin[0]), 1), round(float(py[1] - origin[1]), 1)], flown=int(n.line_id) in chosen, partial=bool(int(n.line_id) in partial_ties)))
     mpp = 40075016.686 * math.cos(math.radians((BBOX[1] + BBOX[3]) / 2)) / (2 ** Z * 256)      # metros por píxel del mundo
-    data = dict(w=size[0], h=size[1], mpp=round(mpp, 4), bbox=[round(v) for v in DATA_BBOX], base=base, stages=stages, filled=filled, cov=cov, poly=poly, thr=thr, navtxt=navtxt, survey=survey, cfg=cfg, flights=flights, cell=CELL, margin=MARGIN, m4=m4)
+    data = dict(w=size[0], h=size[1], mpp=round(mpp, 4), bbox=[round(v) for v in DATA_BBOX], base=base, stages=stages, filled=filled, cov=cov, poly=poly, thr=thr, navtxt=navtxt, survey=survey, cfg=cfg, flights=flights, cell=CELL, margin=MARGIN, m4=m4, heights=heights)
     html = (HERE / "template.html").read_text(encoding="utf-8").replace("/*DATA*/", "const DATA = " + json.dumps(data, separators=(",", ":")) + ";")
     html = (html.replace("__TITLE__", CAMP["title"]).replace("__CAMPAIGN_UP__", CAMP["title"].upper())
             .replace("__CAMPAIGN__", f'{CAMP["title"]}, {CAMP["place"]}'))
